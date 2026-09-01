@@ -139,7 +139,7 @@
 	fmove.l	e13,Maggie_vDelta(a0)
 	move.w	d6,Maggie_startLength(a0)
 
-	or.l	#$8000,d6
+	or.w	#$8000,d6
 
 	cmp.l	#16,d4
 	bge.s		.loopSpan16
@@ -166,8 +166,8 @@
 	fmul	e7,e10
 	fmul	e7,e11
 
-	and.l	#$8000,d6
-	or.l	d6,d4
+	and.w	#$8000,d6
+	or.w	d6,d4
 
 	fmove.l	e10,Maggie_uDelta(a0)
 	fmove.l	e11,Maggie_vDelta(a0)
