@@ -13,6 +13,10 @@
 
 /*****************************************************************************/
 
+/* Which of the three texture mappings the rasterizer uses. Neither bit set is
+ * the default: perspective correct, re-divided every 16 pixels on the CPU.
+ * PERPIXEL needs the divide core in the FPGA and renders garbage without it. */
+#define MAG_DRAWMODE_PERPIXEL_MAPPING	0x0400
 #define MAG_DRAWMODE_AFFINE_MAPPING	0x1000
 #define MAG_DRAWMODE_DEPTH_MASK		0x2000
 

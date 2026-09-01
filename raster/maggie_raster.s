@@ -37,6 +37,42 @@ _DrawScanlines32IZPoly:
 
 ;------------------------------------------------------------------------------
 
+_DrawScanlines32HW:
+.bpp = 4
+.polyIntensity = 0
+.doZ = 0
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines32HW
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines32HWPoly:
+.bpp = 4
+.polyIntensity = 1
+.doZ = 0
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines32HWPoly
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines32HWIZ:
+.bpp = 4
+.polyIntensity = 0
+.doZ = 1
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines32HWIZ
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines32HWIZPoly:
+.bpp = 4
+.polyIntensity = 1
+.doZ = 1
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines32HWIZPoly
+
+;------------------------------------------------------------------------------
+
 _DrawScanlines32Affine:
 .bpp = 4
 .polyIntensity = 0
@@ -99,6 +135,42 @@ _DrawScanlines16IZPoly:
 .polyIntensity = 1
 	include "raster/raster_perspective16_depth.inc"
 	public _DrawScanlines16IZPoly
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines16HW:
+.bpp = 2
+.polyIntensity = 0
+.doZ = 0
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines16HW
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines16HWPoly:
+.bpp = 2
+.polyIntensity = 1
+.doZ = 0
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines16HWPoly
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines16HWIZ:
+.bpp = 2
+.polyIntensity = 0
+.doZ = 1
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines16HWIZ
+
+;------------------------------------------------------------------------------
+
+_DrawScanlines16HWIZPoly:
+.bpp = 2
+.polyIntensity = 1
+.doZ = 1
+	include "raster/raster_perspective_hw.inc"
+	public _DrawScanlines16HWIZPoly
 
 ;------------------------------------------------------------------------------
 

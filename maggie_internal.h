@@ -72,6 +72,13 @@ typedef struct
 	float vowDDA;
 	float zDDA;
 	float iDDA;
+	// MAG_DRAWMODE_PERPIXEL_MAPPING only, written per primitive by MaggieSetupDivide.
+	// The divide core takes numerators and divides them per pixel, so what the raster
+	// stores is oow = oowScale * (1/w) and uow = uowScale * (u/w) + uowBias * (1/w).
+	float oowScale;
+	float uowScale;			// the same scale serves v; only the bias differs
+	float uowBias;
+	float vowBias;
 } magGradients;
 
 /*****************************************************************************/
@@ -304,6 +311,7 @@ struct MaggieBase
 	magScanFunc scanFunc;			// span renderer for the primitive in flight
 	magScanFunc scanFuncFlat;		// planar-intensity span renderer
 	magScanFunc scanFuncPoly;		// per-scanline-intensity span renderer
+	int perPixelMapping;			// the divide core is in use, so each primitive also needs MaggieSetupDivide
 };
 
 /*****************************************************************************/
@@ -333,6 +341,23 @@ typedef struct
 	ULONG	depthStart;			/* 56 | 32bit Z (16:16) */
 	LONG	depthDelta;			/* 58 | 32bit Delta (16:16) */
 } __attribute__((packed)) MaggieRegs;
+
+/*****************************************************************************/
+
+// The divide core's two extra registers sit BELOW the block above, at $dff240 and
+// $dff244 against its $dff250 base, so the raster reaches them as Maggie_oow(a0) /
+// Maggie_oowDelta(a0) with negative displacements (raster/raster_structs.i).
+// In MAG_DRAWMODE_PERPIXEL_MAPPING uCoord/vCoord/uDelta/vDelta stop being texture
+// coordinates and carry the u/w and v/w numerators instead; the core divides them by
+// oow per pixel and produces the coordinate itself.
+
+typedef struct
+{
+	ULONG	oow;				/* $dff240 | 32bit 1/w, full scale at the primitive's nearest point */
+	LONG	oowDelta;			/* $dff244 | 32bit d(1/w), two's complement */
+} __attribute__((packed)) MaggieDivRegs;
+
+extern volatile MaggieDivRegs maggieDivRegs;
 
 /*****************************************************************************/
 
@@ -567,6 +592,18 @@ ULONG MaggieSetupPoly(struct MaggieTransVertex *vtx __asm("a0"),
 				const UWORD *indx __asm("a1"),
 				int n __asm("d0"),
 				MaggieBase *lib __asm("a6"));
+
+/*****************************************************************************/
+
+// The extra per-primitive scales MAG_DRAWMODE_PERPIXEL_MAPPING needs, in maggie_divsetup.c.
+// Run after MaggieSetupTri / MaggieSetupPoly has accepted the primitive and only in that draw
+// mode; fills the second half of lib->gradients and leaves the DDAs alone.
+void MaggieSetupDivideTri(const struct MaggieTransVertex *v0,
+				const struct MaggieTransVertex *v1,
+				const struct MaggieTransVertex *v2,
+				MaggieBase *lib);
+void MaggieSetupDividePoly(const struct MaggieTransVertex *vtx,
+				const UWORD *indx, int n, MaggieBase *lib);
 
 /*****************************************************************************/
 

@@ -41,6 +41,10 @@
 		FLOAT Grad_vowDDA
 		FLOAT Grad_zDDA
 		FLOAT Grad_iDDA
+		FLOAT Grad_oowScale		; MAG_DRAWMODE_PERPIXEL_MAPPING only, from MaggieSetupDivide
+		FLOAT Grad_uowScale
+		FLOAT Grad_uowBias
+		FLOAT Grad_vowBias
 		LONG Grad_Size
 
 	STRUCTURE MaggieRegs,0
@@ -66,6 +70,12 @@
 		LONG	Maggie_depthDelta			;			/* 58 | 32bit Delta (16:16) */
 		LONG	Maggie_Size
 
+; The divide core's accumulators live below the block above - $dff240/$dff244 against the
+; $dff250 base every renderer loads - so they are reached by negative displacement off the
+; same a0. Mirrored by MaggieDivRegs in maggie_internal.h.
+Maggie_oow		EQU	-16
+Maggie_oowDelta	EQU	-12
+
 GetScreenPtr MACRO 
 	move.l	104(a6),\1
 ENDM
@@ -90,6 +100,6 @@ ENDM
 MB_gradients	EQU	35032
 MB_scissorY0	EQU	460
 MB_scissorY1	EQU	468
-MB_cullSign	EQU	158314
-MB_primMinY	EQU	158318
-MB_primMaxY	EQU	158322
+MB_cullSign	EQU	158330
+MB_primMinY	EQU	158334
+MB_primMaxY	EQU	158338

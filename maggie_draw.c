@@ -12,9 +12,9 @@ float getBestDistance(magGradients *res, const struct MaggieTransVertex *vtx, in
 _Static_assert(__builtin_offsetof(MaggieBase, gradients) == 35032, "MB_gradients in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, scissor.y0) == 460, "MB_scissorY0 in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, scissor.y1) == 468, "MB_scissorY1 in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, cullSign) == 158314, "MB_cullSign in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, primMinY) == 158318, "MB_primMinY in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, primMaxY) == 158322, "MB_primMaxY in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, cullSign) == 158330, "MB_cullSign in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, primMinY) == 158334, "MB_primMinY in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, primMaxY) == 158338, "MB_primMaxY in raster/raster_structs.i is stale");
 
 // The edge table's layout is equally hardcoded: STRUCTURE EPos in raster/raster_structs.i, written by the edge walkers and read by the span renderers.
 _Static_assert(sizeof(magEdgePos) == 32, "EPos_Size in raster/raster_structs.i is stale");
@@ -26,6 +26,12 @@ _Static_assert(__builtin_offsetof(magEdgePos, vLeft) == 16, "EPos_vLeft is stale
 _Static_assert(__builtin_offsetof(magEdgePos, zLeft) == 20, "EPos_zLeft is stale");
 _Static_assert(__builtin_offsetof(magEdgePos, oowLeft) == 24, "EPos_oowLeft is stale");
 _Static_assert(__builtin_offsetof(magEdgePos, iRight) == 28, "EPos_iRight is stale");
+
+// The second half of magGradients is reached from raster/raster_perspective_hw.inc.
+_Static_assert(__builtin_offsetof(magGradients, oowScale) == 20, "Grad_oowScale is stale");
+_Static_assert(__builtin_offsetof(magGradients, uowScale) == 24, "Grad_uowScale is stale");
+_Static_assert(__builtin_offsetof(magGradients, uowBias) == 28, "Grad_uowBias is stale");
+_Static_assert(__builtin_offsetof(magGradients, vowBias) == 32, "Grad_vowBias is stale");
 /*****************************************************************************/
 
 /*****************************************************************************/
@@ -59,6 +65,15 @@ static void SetupHW(MaggieBase *lib)
 	{
 		drawMode |= 0x0004;
 		modulo = 2;
+	}
+	// Hand the divide core the numerators rather than finished coordinates. Affine wins if
+	// both mapping bits are set, matching SelectScanFunctions.
+	// Bit 10. That it is numerically the same as MAG_DRAWMODE_PERPIXEL_MAPPING is a
+	// coincidence: this is the chipset's mode word, whose bits are assigned independently of
+	// the library's draw mode - depthbuffer and bilinear are swapped between the two, above.
+	if((mode & MAG_DRAWMODE_PERPIXEL_MAPPING) && !(mode & MAG_DRAWMODE_AFFINE_MAPPING))
+	{
+		drawMode |= 0x0400;
 	}
 	maggieRegs.mode = drawMode;
 	maggieRegs.modulo = modulo;
@@ -117,6 +132,11 @@ static void BeginDrawBatch(MaggieBase *lib)
 	{
 		left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftWZ : DrawEdgeLeftW;
 	}
+
+	// Both perspective mappings want the same edge columns, so the choice above already covers
+	// the divide core; what it adds is the per-primitive register scales.
+	lib->perPixelMapping = (mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
+	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
 	right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
 
@@ -326,6 +346,9 @@ static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVerte
 	if(!MaggieSetupTri(vtx0, vtx1, vtx2, lib))
 		return;
 
+	if(lib->perPixelMapping)
+		MaggieSetupDivideTri(vtx0, vtx1, vtx2, lib);
+
 	int miny = lib->primMinY;
 
 	DrawEdge(vtx0, vtx1, miny, lib);
@@ -344,6 +367,9 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 
 	if(!MaggieSetupPoly(vtx, NULL, nVerts, lib))
 		return;
+
+	if(lib->perPixelMapping)
+		MaggieSetupDividePoly(vtx, NULL, nVerts, lib);
 
 	lib->scanFunc = (nVerts > 3) ? lib->scanFuncPoly : lib->scanFuncFlat;
 
@@ -366,6 +392,9 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 
 	if(!MaggieSetupPoly(vtx, indx, nIndx, lib))
 		return;
+
+	if(lib->perPixelMapping)
+		MaggieSetupDividePoly(vtx, indx, nIndx, lib);
 
 	lib->scanFunc = (nIndx > 3) ? lib->scanFuncPoly : lib->scanFuncFlat;
 

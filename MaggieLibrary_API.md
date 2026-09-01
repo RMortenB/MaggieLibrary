@@ -218,6 +218,7 @@ Set the current drawing mode.
   - `MAG_DRAWMODE_CULL_CCW` Inverts the cull mode to counter-clockwise. Culling is always done, and the default is clockwise.
   - `MAG_DRAWMODE_MIPMAP` Turns on auto mipmapping. The mipmapping is enabled even if no mipmaps are uploaded for the current texture, so beware!
   - `MAG_DRAWMODE_AFFINE_MAPPING` Turns off perspective correct textures. This runs a lot faster for smaller triangles.
+  - `MAG_DRAWMODE_PERPIXEL_MAPPING` Perspective correction done per pixel by the chipset's divide core, instead of re-divided every 16 pixels on the CPU. Much cheaper per scanline, and there are no 16-pixel segment ends. **Requires the divide core in the FPGA and renders garbage without it**, so it is opt-in and the caller has to know the target has it. Ignored if `MAG_DRAWMODE_AFFINE_MAPPING` is also set. One limit differs from the other mappings: the core's coordinate holds 16 texture repeats, so the u (or v) *span across a single triangle* must stay under 16 — the absolute value is unrestricted, since the library rebases each primitive onto its own minimum. Content tiling more than 16 times over one triangle needs subdividing.
   - `MAG_DRAWMODE_BLEND_REPLACE` Disables blending.
   - `MAG_DRAWMODE_BLEND_ADD` Enables additive blending. The draw will be added to the render target.
   - `MAG_DRAWMODE_BLEND_MUL` Enables multiplicative blending. The draw will be multiplied with the render target.

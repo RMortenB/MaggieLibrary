@@ -72,6 +72,16 @@ void DrawScanlines16IZPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBas
 void DrawScanlines16(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
 void DrawScanlines16Poly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
 
+void DrawScanlines32HWIZ(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWIZPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HW(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+
+void DrawScanlines16HWIZ(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWIZPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HW(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+
 /*****************************************************************************/
 
 void DrawScanlinesNIZ(int ymin __asm("d0"), int ymax __asm("d1"), int pixelSize __asm("d2"), MaggieBase *lib __asm("a6"));
@@ -110,6 +120,37 @@ void SelectScanFunctions(MaggieBase *lib)
 			{
 				lib->scanFuncFlat = DrawScanlines16Affine;
 				lib->scanFuncPoly = DrawScanlines16AffinePoly;
+			}
+		}
+	}
+	else if(mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
+	{
+		// The divide core divides per pixel, so these renderers issue one run per
+		// scanline instead of re-dividing every 16 pixels. Affine wins if both bits are set.
+		if(mode & MAG_DRAWMODE_DEPTHBUFFER)
+		{
+			if(mode & MAG_DRAWMODE_32BIT)
+			{
+				lib->scanFuncFlat = DrawScanlines32HWIZ;
+				lib->scanFuncPoly = DrawScanlines32HWIZPoly;
+			}
+			else
+			{
+				lib->scanFuncFlat = DrawScanlines16HWIZ;
+				lib->scanFuncPoly = DrawScanlines16HWIZPoly;
+			}
+		}
+		else
+		{
+			if(mode & MAG_DRAWMODE_32BIT)
+			{
+				lib->scanFuncFlat = DrawScanlines32HW;
+				lib->scanFuncPoly = DrawScanlines32HWPoly;
+			}
+			else
+			{
+				lib->scanFuncFlat = DrawScanlines16HW;
+				lib->scanFuncPoly = DrawScanlines16HWPoly;
 			}
 		}
 	}
