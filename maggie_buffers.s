@@ -7,6 +7,7 @@
 _magFastClear:
 ;	vperm	#$45674567,d1,d1,e0
 	lsr.l	#4,d0
+	beq.s	.clearDone		; under 16 bytes: nothing to clear, not 2^32 passes
 .loop:
 	move.l	d1,(a0)+
 	move.l	d1,(a0)+
@@ -16,6 +17,7 @@ _magFastClear:
 ;	store	e0,(a0)+
 	subq.l	#1,d0
 	bne.s	.loop
+.clearDone:
 	rts
 
 	public _magFastClear
