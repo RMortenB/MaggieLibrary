@@ -117,19 +117,19 @@ static void updateMatrices(MaggieBase *lib)
 
 /*****************************************************************************/
 
-void TransformVertexPositions(struct MaggieTransVertex * restrict dstVtx, vec3 * restrict vtx, UWORD nVerts, MaggieBase *lib)
+ULONG TransformClipProjectBuffer(VertexBufferMemory *vbMem, int startVtx, int nVerts, MaggieBase *lib)
 {
 #if PROFILE
 	ULONG transStart = GetClocks();
 #endif
 	updateMatrices(lib);
-	for(UWORD i = 0; i < nVerts; ++i)
-	{
-		vec3_tformh(&dstVtx[i].pos, &lib->modelViewProj, &vtx[i], 1.0f);
-	}
+	float offsetScaleX = (lib->xres + 0.5f) * 0.5f;
+	float offsetScaleY = (lib->yres + 0.5f) * 0.5f;
+	ULONG codes = TransformClipProject(&vbMem->transVerts[startVtx], &vbMem->screenVerts[startVtx], &vbMem->positions[startVtx], &vbMem->clipCodes[startVtx], &lib->modelViewProj, nVerts, offsetScaleX, offsetScaleY);
 #if PROFILE
 	lib->profile.trans += GetClocks() - transStart;
 #endif
+	return codes;
 }
 
 /*****************************************************************************/

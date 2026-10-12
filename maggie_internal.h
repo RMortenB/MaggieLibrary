@@ -154,7 +154,8 @@ typedef struct
 	struct MaggieTexCoord *uvs;
 	ULONG *colours;
 	UBYTE *clipCodes;
-	struct MaggieTransVertex *transVerts;
+	struct MaggieTransVertex *transVerts;	// clip space, the clipper's input
+	struct MaggieTransVertex *screenVerts;	// projected, valid where the clip code has no CLIP_NEARFAR bit
 } VertexBufferMemory;
 
 /*****************************************************************************/
@@ -501,7 +502,16 @@ void SwizzleDXT1Texture(APTR data, int xres, int yres);
 
 /*****************************************************************************/
 
-void TransformVertexPositions(struct MaggieTransVertex * restrict dstVtx, vec3 * restrict vtx, UWORD nVerts, MaggieBase *lib);
+// Returns the OR of the batch's clip codes in bits 0-7 and the AND in bits 8-15.
+ULONG TransformClipProjectBuffer(VertexBufferMemory *vbMem, int startVtx, int nVerts, MaggieBase *lib);
+ULONG TransformClipProject(struct MaggieTransVertex *clipDst __asm("a0"),
+				struct MaggieTransVertex *screenDst __asm("a1"),
+				const vec3 *src __asm("a2"),
+				UBYTE *clipCodes __asm("a3"),
+				const mat4 *mvp __asm("a4"),
+				int nVerts __asm("d0"),
+				float scaleX __asm("fp0"),
+				float scaleY __asm("fp1"));
 void TexGenBuffer(VertexBufferMemory *src, int startIndex, int nVerts, MaggieBase *lib);
 
 

@@ -207,7 +207,7 @@ static int InsideGuardBand(const vec4 *v)
 // Replaces "any clip code set -> clip it" with "any clip code the guard band cannot absorb -> clip it". Called only for primitives that already have a code set, so the
 // extra compares stay off the path everything wholly inside takes.
 
-static int NeedsClipping(const struct MaggieTransVertex *vtx, int nVerts, int anyCode, MaggieBase *lib)
+static int NeedsClipping(const struct MaggieTransVertex *vtx, const UWORD *indx, int nVerts, int anyCode, MaggieBase *lib)
 {
 	int needed = 1;
 
@@ -216,7 +216,7 @@ static int NeedsClipping(const struct MaggieTransVertex *vtx, int nVerts, int an
 		needed = 0;
 		for(int i = 0; i < nVerts; ++i)
 		{
-			if(!InsideGuardBand(&vtx[i].pos))
+			if(!InsideGuardBand(&vtx[indx ? indx[i] : i].pos))
 			{
 				needed = 1;
 				break;
@@ -257,44 +257,48 @@ static int ComputeClipCodes(UBYTE *clipCodes, struct MaggieTransVertex *vtx, UWO
 
 /*****************************************************************************/
 
-static void NormaliseVertexBuffer(struct MaggieTransVertex *vtx, int nVerts, UBYTE *clipCodes, MaggieBase *lib)
+static int ClassifyClipCodes(ULONG codes)
 {
-	float offsetScaleX = (lib->xres + 0.5f) * 0.5f;
-	float offsetScaleY = (lib->yres + 0.5f) * 0.5f;
+	if(codes & 0xff00)
+		return CLIPPED_OUT;
+	if(!(codes & 0xff))
+		return CLIPPED_IN;
+	return CLIPPED_PARTIAL;
+}
 
+/*****************************************************************************/
+
+// The attribute half of NormaliseClippedVertexBuffer, for the vertices TransformClipProject projected; run after lighting and texgen have filled transVerts.
+
+static void ProjectAttributes(struct MaggieTransVertex *screen, const struct MaggieTransVertex *trans, const UBYTE *clipCodes, int nVerts, MaggieBase *lib)
+{
 	if(lib->drawMode & MAG_DRAWMODE_AFFINE_MAPPING)
 	{
 		for(int i = 0; i < nVerts; ++i)
 		{
-			if(clipCodes[i])
+			if(clipCodes[i] & CLIP_NEARFAR)
 				continue;
 
-			float oow = 1.0f / vtx[i].pos.w;
-
-			vtx[i].pos.x = offsetScaleX * (vtx[i].pos.x * oow + 1.0f);
-			vtx[i].pos.y = offsetScaleY * (vtx[i].pos.y * oow + 1.0f);
-			vtx[i].pos.z = vtx[i].pos.z * oow * 4294901760.0f;	// 65536.0f * 65535.0f
-			vtx[i].pos.w = oow;
+			for(int j = 0; j < MAGGIE_MAX_TEXCOORDS; ++j)
+				screen[i].tex[j] = trans[i].tex[j];
+			screen[i].colour = trans[i].colour;
 		}
 	}
 	else
 	{
 		for(int i = 0; i < nVerts; ++i)
 		{
-			if(clipCodes[i])
+			if(clipCodes[i] & CLIP_NEARFAR)
 				continue;
 
-			float oow = 1.0f / vtx[i].pos.w;
-
-			vtx[i].pos.x = offsetScaleX * (vtx[i].pos.x * oow + 1.0f);
-			vtx[i].pos.y = offsetScaleY * (vtx[i].pos.y * oow + 1.0f);
-			vtx[i].pos.z = vtx[i].pos.z * oow * 4294901760.0f;	// 65536.0f * 65535.0f
-			vtx[i].pos.w = oow;
+			float oow = screen[i].pos.w;
 			for(int j = 0; j < MAGGIE_MAX_TEXCOORDS; ++j)
 			{
-				vtx[i].tex[j].u = vtx[i].tex[j].u * oow;
-				vtx[i].tex[j].v = vtx[i].tex[j].v * oow;
+				screen[i].tex[j].u = trans[i].tex[j].u * oow;
+				screen[i].tex[j].v = trans[i].tex[j].v * oow;
+				screen[i].tex[j].w = trans[i].tex[j].w;
 			}
+			screen[i].colour = trans[i].colour;
 		}
 	}
 }
@@ -516,11 +520,10 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 
 	// Everything indexes from startVtx, matching LightBuffer and TexGenBuffer.
 	struct MaggieTransVertex *transVerts = &vbMem->transVerts[startVtx];
+	struct MaggieTransVertex *screenVerts = &vbMem->screenVerts[startVtx];
 	UBYTE *clipCodes = &vbMem->clipCodes[startVtx];
 
-	TransformVertexPositions(transVerts, &vbMem->positions[startVtx], nVerts, lib);
-
-	int clipRes = ComputeClipCodes(clipCodes, transVerts, nVerts);
+	int clipRes = ClassifyClipCodes(TransformClipProjectBuffer(vbMem, startVtx, nVerts, lib));
 #if PROFILE
 	if(clipRes == CLIPPED_OUT)
 		lib->profile.clipOut++;
@@ -541,13 +544,13 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 
 	BeginDrawBatch(lib);
 
+	ProjectAttributes(screenVerts, transVerts, clipCodes, nVerts, lib);
+
 	if(clipRes == CLIPPED_IN)
 	{
-		NormaliseClippedVertexBuffer(transVerts, nVerts, lib);
-
 		for(int i = 0; i < nVerts; i += 3)
 		{
-			DrawTriangle(&transVerts[i + 0], &transVerts[i + 1], &transVerts[i + 2], lib);
+			DrawTriangle(&screenVerts[i + 0], &screenVerts[i + 1], &screenVerts[i + 2], lib);
 		}
 	}
 	else if(clipRes == CLIPPED_PARTIAL)
@@ -559,7 +562,7 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 
 			int anyCode = clipCodes[i + 0] | clipCodes[i + 1] | clipCodes[i + 2];
 
-			if(anyCode && NeedsClipping(&transVerts[i], 3, anyCode, lib))
+			if(anyCode && NeedsClipping(&transVerts[i], NULL, 3, anyCode, lib))
 			{
 				clippedPoly[0] = transVerts[i + 0];
 				clippedPoly[1] = transVerts[i + 1];
@@ -573,9 +576,8 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 			}
 			else
 			{
-				// Also the guard band's path: these are non-indexed verts, so normalising in place cannot be seen by another triangle.
-				NormaliseClippedVertexBuffer(&transVerts[i], 3, lib);
-				DrawTriangle(&transVerts[i + 0], &transVerts[i + 1], &transVerts[i + 2], lib);
+				// Also the guard band's path: no near/far bit, so all three were projected.
+				DrawTriangle(&screenVerts[i + 0], &screenVerts[i + 1], &screenVerts[i + 2], lib);
 			}
 		}
 	}
@@ -605,9 +607,8 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 #endif
 	UWORD *indexBuffer = GetIBIndices(lib->indexBuffers[lib->iBuffer]) + startIndx;
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
-	TransformVertexPositions(&vbMem->transVerts[startVtx], &vbMem->positions[startVtx], nVerts, lib);
 
-	int clipRes = ComputeClipCodes(&vbMem->clipCodes[startVtx], &vbMem->transVerts[startVtx], nVerts);
+	int clipRes = ClassifyClipCodes(TransformClipProjectBuffer(vbMem, startVtx, nVerts, lib));
 #if PROFILE
 	if(clipRes == CLIPPED_OUT)
 		lib->profile.clipOut++;
@@ -635,12 +636,15 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 
 	BeginDrawBatch(lib);
 
-	// Hoisted: DrawTriangle takes lib, so the compiler assumes the call may have rewritten vbMem->transVerts and reloads it every iteration.
+	// Hoisted: DrawTriangle takes lib, so the compiler assumes the call may have rewritten vbMem's pointers and reloads them every iteration.
 	struct MaggieTransVertex *transVerts = vbMem->transVerts;
+	struct MaggieTransVertex *screenVerts = vbMem->screenVerts;
+	UBYTE *clipCodes = vbMem->clipCodes;
+
+	ProjectAttributes(&screenVerts[startVtx], &transVerts[startVtx], &clipCodes[startVtx], nVerts, lib);
 
 	if(clipRes == CLIPPED_IN)
 	{
-		NormaliseClippedVertexBuffer(&transVerts[startVtx], nVerts, lib);
 		for(int i = 0; i < nIndx; i += 3)
 		{
 			int i0 = indexBuffer[i + 0];
@@ -650,7 +654,7 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 # if PROFILE
 //			ULONG distStart = GetClocks();
 # endif
-			DrawTriangle(&transVerts[i0], &transVerts[i1], &transVerts[i2], lib);
+			DrawTriangle(&screenVerts[i0], &screenVerts[i1], &screenVerts[i2], lib);
 # if PROFILE
 //			lib->profile.draw += GetClocks() - distStart;
 # endif
@@ -681,14 +685,14 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 			int i1 = indexBuffer[i + 1];
 			int i2 = indexBuffer[i + 2];
 
-			if(!(vbMem->clipCodes[i0] & vbMem->clipCodes[i1] & vbMem->clipCodes[i2]))
+			if(!(clipCodes[i0] & clipCodes[i1] & clipCodes[i2]))
 			{
-				clippedPoly[0] = transVerts[i0];
-				clippedPoly[1] = transVerts[i1];
-				clippedPoly[2] = transVerts[i2];
-				int anyCode = vbMem->clipCodes[i0] | vbMem->clipCodes[i1] | vbMem->clipCodes[i2];
-				if(anyCode && NeedsClipping(clippedPoly, 3, anyCode, lib))
+				int anyCode = clipCodes[i0] | clipCodes[i1] | clipCodes[i2];
+				if(anyCode && NeedsClipping(transVerts, &indexBuffer[i], 3, anyCode, lib))
 				{
+					clippedPoly[0] = transVerts[i0];
+					clippedPoly[1] = transVerts[i1];
+					clippedPoly[2] = transVerts[i2];
 					int nClippedVerts = ClipPolygon(clippedPoly, 3);
 					if(nClippedVerts > 2)
 					{
@@ -698,8 +702,8 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 				}
 				else
 				{
-					NormaliseClippedVertexBuffer(clippedPoly, 3, lib);
-					DrawTriangle(&clippedPoly[0], &clippedPoly[1], &clippedPoly[2], lib);
+					// No near/far bit on any of the three, so all were projected.
+					DrawTriangle(&screenVerts[i0], &screenVerts[i1], &screenVerts[i2], lib);
 				}
 			}
 		}
@@ -725,11 +729,10 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
 
 	struct MaggieTransVertex *transVtx = vbMem->transVerts;
+	struct MaggieTransVertex *screenVtx = vbMem->screenVerts;
 	UBYTE *clipCodes = vbMem->clipCodes;
 
-	TransformVertexPositions(&vbMem->transVerts[startVtx], &vbMem->positions[startVtx], nVerts, lib);
-
-	int clipRes = ComputeClipCodes(&clipCodes[startVtx], &vbMem->transVerts[startVtx], nVerts);
+	int clipRes = ClassifyClipCodes(TransformClipProjectBuffer(vbMem, startVtx, nVerts, lib));
 #if PROFILE
 	if(clipRes == CLIPPED_OUT)
 		lib->profile.clipOut++;
@@ -756,9 +759,10 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 
 	BeginDrawBatch(lib);
 
+	ProjectAttributes(&screenVtx[startVtx], &transVtx[startVtx], &clipCodes[startVtx], nVerts, lib);
+
 	if(clipRes == CLIPPED_IN)
 	{
-		NormaliseClippedVertexBuffer(&transVtx[startVtx], nVerts, lib);
 		int indxPos = 0;
 		while(indxPos < nIndx)
 		{
@@ -772,7 +776,7 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 			}
 			if(nPolyVerts >= 3)
 			{
-				DrawIndexedPolygon(transVtx, &indexBuffer[indxPos], nPolyVerts, lib);
+				DrawIndexedPolygon(screenVtx, &indexBuffer[indxPos], nPolyVerts, lib);
 			}
 			indxPos += nPolyVerts + 1;
 		}
@@ -801,20 +805,25 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 				indxPos += nPolyVerts + 1;
 				continue;
 			}
-			for(int i = 0; i < nPolyVerts; ++i)
-			{
-				clippedPoly[i] = transVtx[indexBuffer[i + indxPos]];
-			}
+			UWORD *polyIndx = &indexBuffer[indxPos];
 			indxPos += nPolyVerts + 1;
-			// One tail for both: the guard band's path is the old clippedAny == 0 path, which already knew nPolyVerts >= 3.
-			if(clippedAny && NeedsClipping(clippedPoly, nPolyVerts, clippedAny, lib))
+			if(clippedAny && NeedsClipping(transVtx, polyIndx, nPolyVerts, clippedAny, lib))
 			{
+				for(int i = 0; i < nPolyVerts; ++i)
+				{
+					clippedPoly[i] = transVtx[polyIndx[i]];
+				}
 				nPolyVerts = ClipPolygon(clippedPoly, nPolyVerts);
+				if(nPolyVerts > 2)
+				{
+					NormaliseClippedVertexBuffer(clippedPoly, nPolyVerts, lib);
+					DrawPolygon(clippedPoly, nPolyVerts, lib);
+				}
 			}
-			if(nPolyVerts > 2)
+			else
 			{
-				NormaliseClippedVertexBuffer(clippedPoly, nPolyVerts, lib);
-				DrawPolygon(clippedPoly, nPolyVerts, lib);
+				// Also the guard band's path: no near/far bit on any vertex, so all were projected.
+				DrawIndexedPolygon(screenVtx, polyIndx, nPolyVerts, lib);
 			}
 		}
 	}

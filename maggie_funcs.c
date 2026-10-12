@@ -12,8 +12,8 @@ VertexBufferMemory *CreateVertexBufferMemory(UWORD nVerts, MaggieBase *lib)
 					sizeof(MaggieNormal) * nVerts +
 					sizeof(struct MaggieTexCoord) * nVerts +
 					sizeof(ULONG) * nVerts +
-					sizeof(UBYTE) * nVerts +
-					sizeof(struct MaggieTransVertex) * nVerts;
+					sizeof(struct MaggieTransVertex) * nVerts * 2 +
+					sizeof(UBYTE) * nVerts;
 
 	struct ExecBase *SysBase = lib->sysBase;
 
@@ -29,9 +29,12 @@ VertexBufferMemory *CreateVertexBufferMemory(UWORD nVerts, MaggieBase *lib)
 	ptr += sizeof(vec3) * nVerts;
 	vbMem->colours = (ULONG *)ptr;
 	ptr += sizeof(ULONG) * nVerts;
-	vbMem->clipCodes = (UBYTE *)ptr;
-	ptr += sizeof(UBYTE) * nVerts;
 	vbMem->transVerts = (struct MaggieTransVertex *)ptr;
+	ptr += sizeof(struct MaggieTransVertex) * nVerts;
+	vbMem->screenVerts = (struct MaggieTransVertex *)ptr;
+	ptr += sizeof(struct MaggieTransVertex) * nVerts;
+	// Last, so an odd vertex count cannot leave the vertex arrays on an odd address.
+	vbMem->clipCodes = (UBYTE *)ptr;
 
 	vbMem->nVerts = nVerts;
 	vbMem->memSize = memSize;
