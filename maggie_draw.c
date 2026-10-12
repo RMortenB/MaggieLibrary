@@ -567,7 +567,7 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 				clippedPoly[0] = transVerts[i + 0];
 				clippedPoly[1] = transVerts[i + 1];
 				clippedPoly[2] = transVerts[i + 2];
-				int nClippedVerts = ClipPolygon(clippedPoly, 3);
+				int nClippedVerts = ClipPolygon(clippedPoly, 3, anyCode);
 				if(nClippedVerts > 2)
 				{
 					NormaliseClippedVertexBuffer(clippedPoly, nClippedVerts, lib);
@@ -693,7 +693,7 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 					clippedPoly[0] = transVerts[i0];
 					clippedPoly[1] = transVerts[i1];
 					clippedPoly[2] = transVerts[i2];
-					int nClippedVerts = ClipPolygon(clippedPoly, 3);
+					int nClippedVerts = ClipPolygon(clippedPoly, 3, anyCode);
 					if(nClippedVerts > 2)
 					{
 						NormaliseClippedVertexBuffer(clippedPoly, nClippedVerts, lib);
@@ -813,7 +813,7 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 				{
 					clippedPoly[i] = transVtx[polyIndx[i]];
 				}
-				nPolyVerts = ClipPolygon(clippedPoly, nPolyVerts);
+				nPolyVerts = ClipPolygon(clippedPoly, nPolyVerts, clippedAny);
 				if(nPolyVerts > 2)
 				{
 					NormaliseClippedVertexBuffer(clippedPoly, nPolyVerts, lib);
@@ -921,11 +921,14 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 	{
 		for(int i = 0; i < nSprites; ++i)
 		{
+			const UBYTE *codes = &transClipCodesUP[i * 4];
+			if(codes[0] & codes[1] & codes[2] & codes[3])
+				continue;
 			clippedPoly[0] = transVtxBufferUP[i * 4 + 0];
 			clippedPoly[1] = transVtxBufferUP[i * 4 + 1];
 			clippedPoly[2] = transVtxBufferUP[i * 4 + 2];
 			clippedPoly[3] = transVtxBufferUP[i * 4 + 3];
-			int nClippedVerts = ClipPolygon(clippedPoly, 4);
+			int nClippedVerts = ClipPolygon(clippedPoly, 4, codes[0] | codes[1] | codes[2] | codes[3]);
 			if(nClippedVerts > 2)
 			{
 				NormaliseClippedVertexBuffer(clippedPoly, nClippedVerts, lib);
@@ -979,11 +982,14 @@ void magDrawSpritesUP(REG(a0, struct MaggieSpriteVertex *vtx), REG(d0, UWORD nSp
 	{
 		for(int i = 0; i < nSprites; ++i)
 		{
+			const UBYTE *codes = &transClipCodesUP[i * 4];
+			if(codes[0] & codes[1] & codes[2] & codes[3])
+				continue;
 			clippedPoly[0] = transVtxBufferUP[i * 4 + 0];
 			clippedPoly[1] = transVtxBufferUP[i * 4 + 1];
 			clippedPoly[2] = transVtxBufferUP[i * 4 + 2];
 			clippedPoly[3] = transVtxBufferUP[i * 4 + 3];
-			int nClippedVerts = ClipPolygon(clippedPoly, 4);
+			int nClippedVerts = ClipPolygon(clippedPoly, 4, codes[0] | codes[1] | codes[2] | codes[3]);
 			if(nClippedVerts > 2)
 			{
 				NormaliseClippedVertexBuffer(clippedPoly, nClippedVerts, lib);

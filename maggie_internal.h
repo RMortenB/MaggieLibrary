@@ -547,7 +547,7 @@ void FlushImmediateMode(MaggieBase *lib);
 
 /*****************************************************************************/
 
-int ClipPolygon(struct MaggieTransVertex *verts, int nVerts);
+int ClipPolygon(struct MaggieTransVertex *verts, int nVerts, int planes);
 
 /*****************************************************************************/
 
