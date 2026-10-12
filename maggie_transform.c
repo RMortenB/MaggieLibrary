@@ -152,7 +152,7 @@ void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct M
 
 /*****************************************************************************/
 
-void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 * restrict vtx, UWORD nVerts, MaggieBase *lib)
+void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 * restrict vtx, ULONG * restrict colours, UWORD nVerts, MaggieBase *lib)
 {
 #if PROFILE
 	ULONG transStart = GetClocks();
@@ -161,6 +161,7 @@ void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 *
 	for(UWORD i = 0; i < nVerts; ++i)
 	{
 		vec3_tform(&dstVtx[i].pos, &lib->modelView, &vtx[i], 1.0f);
+		dstVtx[i].colour = colours[i];
 	}
 #if PROFILE
 	lib->profile.trans += GetClocks() - transStart;

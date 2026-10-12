@@ -521,7 +521,7 @@ void TransformVertexPositionsFromVertices(struct MaggieTransVertex * restrict ds
 
 /*****************************************************************************/
 
-void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 * restrict vtx, UWORD nVerts, MaggieBase *lib);
+void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 * restrict vtx, ULONG * restrict colours, UWORD nVerts, MaggieBase *lib);
 void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct MaggieSpriteVertex * restrict vtx, UWORD nVerts, MaggieBase *lib);
 
 /*****************************************************************************/

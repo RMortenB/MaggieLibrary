@@ -889,9 +889,9 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	lib->sourceIsPoly = 1;			// sprite quads: intensity may be non-planar -> safe per-scanline path
+	lib->sourceIsPoly = 0;			// sprite quads: one intensity per sprite, always flat.
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
-	TransformToSpriteBuffer(spriteBufferUP, &vbMem->positions[startVtx], nSprites, lib);
+	TransformToSpriteBuffer(spriteBufferUP, &vbMem->positions[startVtx], &vbMem->colours[startVtx], nSprites, lib);
 	ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, nSprites, spriteSize * 0.5f, lib);
 	int clipRes = ComputeClipCodes(transClipCodesUP, transVtxBufferUP, nSprites * 4);
 #if PROFILE
