@@ -514,9 +514,13 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 	lib->sourceIsPoly = 0;
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
 
-	TransformVertexPositions(vbMem->transVerts, vbMem->positions + startVtx, nVerts, lib);
+	// Everything indexes from startVtx, matching LightBuffer and TexGenBuffer.
+	struct MaggieTransVertex *transVerts = &vbMem->transVerts[startVtx];
+	UBYTE *clipCodes = &vbMem->clipCodes[startVtx];
 
-	int clipRes = ComputeClipCodes(vbMem->clipCodes, vbMem->transVerts, nVerts);
+	TransformVertexPositions(transVerts, &vbMem->positions[startVtx], nVerts, lib);
+
+	int clipRes = ComputeClipCodes(clipCodes, transVerts, nVerts);
 #if PROFILE
 	if(clipRes == CLIPPED_OUT)
 		lib->profile.clipOut++;
@@ -539,27 +543,27 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 
 	if(clipRes == CLIPPED_IN)
 	{
-		NormaliseClippedVertexBuffer(vbMem->transVerts, nVerts, lib);
+		NormaliseClippedVertexBuffer(transVerts, nVerts, lib);
 
 		for(int i = 0; i < nVerts; i += 3)
 		{
-			DrawTriangle(&vbMem->transVerts[i + 0], &vbMem->transVerts[i + 1], &vbMem->transVerts[i + 2], lib);
+			DrawTriangle(&transVerts[i + 0], &transVerts[i + 1], &transVerts[i + 2], lib);
 		}
 	}
 	else if(clipRes == CLIPPED_PARTIAL)
 	{
 		for(int i = 0; i < nVerts; i += 3)
 		{
-			if(vbMem->clipCodes[i + 0] & vbMem->clipCodes[i + 1] & vbMem->clipCodes[i + 2])
+			if(clipCodes[i + 0] & clipCodes[i + 1] & clipCodes[i + 2])
 				continue;
 
-			int anyCode = vbMem->clipCodes[i + 0] | vbMem->clipCodes[i + 1] | vbMem->clipCodes[i + 2];
+			int anyCode = clipCodes[i + 0] | clipCodes[i + 1] | clipCodes[i + 2];
 
-			if(anyCode && NeedsClipping(&vbMem->transVerts[i], 3, anyCode, lib))
+			if(anyCode && NeedsClipping(&transVerts[i], 3, anyCode, lib))
 			{
-				clippedPoly[0] = vbMem->transVerts[i + 0];
-				clippedPoly[1] = vbMem->transVerts[i + 1];
-				clippedPoly[2] = vbMem->transVerts[i + 2];
+				clippedPoly[0] = transVerts[i + 0];
+				clippedPoly[1] = transVerts[i + 1];
+				clippedPoly[2] = transVerts[i + 2];
 				int nClippedVerts = ClipPolygon(clippedPoly, 3);
 				if(nClippedVerts > 2)
 				{
@@ -570,8 +574,8 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 			else
 			{
 				// Also the guard band's path: these are non-indexed verts, so normalising in place cannot be seen by another triangle.
-				NormaliseClippedVertexBuffer(&vbMem->transVerts[i], 3, lib);
-				DrawTriangle(&vbMem->transVerts[i + 0], &vbMem->transVerts[i + 1], &vbMem->transVerts[i + 2], lib);
+				NormaliseClippedVertexBuffer(&transVerts[i], 3, lib);
+				DrawTriangle(&transVerts[i + 0], &transVerts[i + 1], &transVerts[i + 2], lib);
 			}
 		}
 	}
