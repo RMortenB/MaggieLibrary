@@ -284,7 +284,7 @@ int main(int argc, char *argv[])
 
 	SystemControl(SCON_TakeOverSys, FALSE, TAG_DONE); /* Restore system */
 
-	FreeMem(screenMem, SCREENSIZE * NFRAMES);
+	FreeMem(screenMem, SCREENSIZE * NFRAMES + 16);
 
 	CloseLibrary(LowLevelBase);
 //	RemLibrary(MaggieBase);
