@@ -131,7 +131,6 @@ int main(int argc, char *argv[])
 	{
 		printf("Can't open cybergraphics.library\n");
 		CloseLibrary(MaggieBase);
-		CloseLibrary(LowLevelBase);
 		return 0;
 	}
 
@@ -170,6 +169,16 @@ int main(int argc, char *argv[])
 													IDCMP_REFRESHWINDOW | IDCMP_ACTIVEWINDOW |
 													IDCMP_NEWSIZE,
 										TAG_DONE);
+	if(!win)
+	{
+		printf("Can't open window\n");
+		magFreeTexture(txtr);
+		magFreeVertexBuffer(vBuffer);
+		magFreeIndexBuffer(iBuffer);
+		CloseLibrary(CyberGfxBase);
+		CloseLibrary(MaggieBase);
+		return 0;
+	}
 	int running = 1;
 
 	APTR scrPixels = AllocMem(1920 * 1080 * 4, MEMF_ANY);
@@ -256,7 +265,8 @@ int main(int argc, char *argv[])
 	}
 	CloseWindow(win);
 
-	FreeMem(scrPixels, 1920 * 1080 * 4);
+	if(scrPixels)
+		FreeMem(scrPixels, 1920 * 1080 * 4);
 
 	magFreeTexture(txtr);
 	magFreeVertexBuffer(vBuffer);
