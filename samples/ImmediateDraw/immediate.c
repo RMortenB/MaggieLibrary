@@ -244,7 +244,6 @@ int main(int argc, char *argv[])
 		yangle += 0.0123f;
 	}
 	magFreeTexture(txtr);
-	magFreeTexture(txtr);
 
 	RemVBlankInt(vblHandle);
 
