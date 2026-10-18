@@ -163,6 +163,9 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 
 void magUploadTexture(REG(d0, UWORD txtr), REG(d1, UWORD mipmap), REG(a0, APTR data), REG(d2, UWORD format), REG(a6, MaggieBase *lib))
 {
+	if(txtr >= MAX_TEXTURES)
+		return;
+
 	magTexture *texture = lib->textures[txtr];
 	if(!texture)
 		return;
