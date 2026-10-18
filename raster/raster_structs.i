@@ -35,6 +35,9 @@
 		UWORD SSt_clamp
 		ULONG SSt_lightRGBA
 		STRUCT SSt_lightVec,8
+		UWORD SSt_mipMax
+		UWORD SSt_pad
+		STRUCT SSt_mip,24
 		LONG SSt_Size
 
 	STRUCTURE Scsr,0

@@ -18,7 +18,8 @@ SFr_sx1			EQU	28
 SFr_len			EQU	32
 SFr_tmp			EQU	36
 SFr_dLight		EQU	40
-SFr_Size		EQU	44
+SFr_soft		EQU	44
+SFr_Size		EQU	48
 
 
 ;------------------------------------------------------------------------------

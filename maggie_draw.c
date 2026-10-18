@@ -50,6 +50,12 @@ static void SetupSoft(MaggieBase *lib)
 	lib->soft.lightVec[1] = ((lib->colour >> 8) & 0xff) + 1;
 	lib->soft.lightVec[2] = (lib->colour & 0xff) + 1;
 	lib->soft.lightVec[3] = 1;
+
+	// Each run picks its level from its texel step, as the chipset does; 32x32 has no chain, the same rule as SetupHW.
+	UWORD size = lib->soft.texSize;
+	lib->soft.mipMax = ((lib->drawMode & MAG_DRAWMODE_MIPMAP) && size > 5) ? size - 5 : 0;
+	for(int level = 0; level <= lib->soft.mipMax; ++level)
+		lib->soft.mip[level] = lib->soft.texture + GetTextureMipMapOffset(MAG_TEXFMT_RGBA, size, size - level);
 }
 
 /*****************************************************************************/

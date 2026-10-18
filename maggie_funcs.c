@@ -516,10 +516,14 @@ void magBeginScene(REG(a6, MaggieBase *lib))
 #if PROFILE
 	memset(&lib->profile, 0, sizeof(lib->profile));
 	// Snapshot after the memset, which would otherwise zero it, and before the frame timer starts so the four register reads land outside the measured window.
-	lib->profile.magStart.texReads = maggiePerf.texReads;
-	lib->profile.magStart.depthReads = maggiePerf.depthReads;
-	lib->profile.magStart.screenReads = maggiePerf.screenReads;
-	lib->profile.magStart.pixels = maggiePerf.pixels;
+	// The counters are Maggie's; without the chipset nothing answers at $dff300, so they stay zero.
+	if(lib->hasMaggie)
+	{
+		lib->profile.magStart.texReads = maggiePerf.texReads;
+		lib->profile.magStart.depthReads = maggiePerf.depthReads;
+		lib->profile.magStart.screenReads = maggiePerf.screenReads;
+		lib->profile.magStart.pixels = maggiePerf.pixels;
+	}
 	lib->profile.frame = GetClocks();
 #endif
 }
@@ -532,10 +536,13 @@ void magEndScene(REG(a6, MaggieBase *lib))
 #if PROFILE
 	lib->profile.frame = GetClocks() - lib->profile.frame;
 
-	lib->profile.magDelta.texReads = maggiePerf.texReads - lib->profile.magStart.texReads;
-	lib->profile.magDelta.depthReads = maggiePerf.depthReads - lib->profile.magStart.depthReads;
-	lib->profile.magDelta.screenReads = maggiePerf.screenReads - lib->profile.magStart.screenReads;
-	lib->profile.magDelta.pixels = maggiePerf.pixels - lib->profile.magStart.pixels;
+	if(lib->hasMaggie)
+	{
+		lib->profile.magDelta.texReads = maggiePerf.texReads - lib->profile.magStart.texReads;
+		lib->profile.magDelta.depthReads = maggiePerf.depthReads - lib->profile.magStart.depthReads;
+		lib->profile.magDelta.screenReads = maggiePerf.screenReads - lib->profile.magStart.screenReads;
+		lib->profile.magDelta.pixels = maggiePerf.pixels - lib->profile.magStart.pixels;
+	}
 
 	if(lib->profile.frame)
 	{
@@ -544,6 +551,18 @@ void magEndScene(REG(a6, MaggieBase *lib))
 		ULONG setup = (lib->profile.draw > spans) ? lib->profile.draw - spans : 0;
 
 		TextOut(lib, "Frame  : %d", lib->profile.frame);
+
+		// The software path first, compactly, so it fits above a game's HUD: overdraw is pixels per screen pixel, x100.
+		if(!lib->hasMaggie && lib->profile.softPixels)
+		{
+			ULONG screenPixels = (ULONG)lib->xres * lib->yres;
+			TextOut(lib, "SoftPix: %d, overdraw x100 %d", lib->profile.softPixels, screenPixels ? lib->profile.softPixels * 100 / screenPixels : 0);
+			TextOut(lib, "SoftRow: %d, pix/row %d", lib->profile.softRows, lib->profile.softPixels / lib->profile.softRows);
+			TextOut(lib, "Spans/pix: %d clk", spans / lib->profile.softPixels);
+			if(lib->profile.prims)
+				TextOut(lib, "Prims  : %d, rows/prim %d", lib->profile.prims, lib->profile.softRows / lib->profile.prims);
+		}
+
 		TextOut(lib, "Clear  : %d - %d%%", lib->profile.clear, lib->profile.clear * 100 / lib->profile.frame);
 		TextOut(lib, "Spans  : %d - %d%%", spans, spans * 100 / lib->profile.frame);
 		TextOut(lib, "Setup  : %d - %d%%", setup, setup * 100 / lib->profile.frame);

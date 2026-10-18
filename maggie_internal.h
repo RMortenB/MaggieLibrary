@@ -146,6 +146,9 @@ typedef struct
 	UWORD clamp;
 	ULONG lightRGBA;
 	UWORD lightVec[4];				// lightRGBA's R, G, B plus one, then 1: the second pmul88 in raster/raster_soft_run.inc
+	UWORD mipMax;					// levels below the top that a run may pick, 0 without MAG_DRAWMODE_MIPMAP
+	UWORD pad;
+	const UBYTE *mip[6];			// each level's texels, mip[0] being the top
 } SoftState;
 
 /*****************************************************************************/
@@ -314,6 +317,10 @@ struct MaggieBase
 		// Per-primitive, unlike the three batch counters above. clipPrims went to ClipPolygon; guardPrims had a clip code but the guard band absorbed it, so clipPrims + guardPrims is what a build without the band would have clipped.
 		ULONG clipPrims;
 		ULONG guardPrims;
+
+		// The software path's work, counted from the edge table before each span call: pixels covered and rows that had any.
+		ULONG softPixels;
+		ULONG softRows;
 
 		// Maggie's hardware counters: magStart is the frame-start snapshot, magDelta what the chipset did during the frame. Deltas are formed with unsigned
 		// subtraction, so a free-running counter that wraps mid-frame still reads correctly. All zero means the counters are not wired up in this core.

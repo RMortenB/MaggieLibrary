@@ -9,6 +9,8 @@
 // raster/raster_soft_scan.inc reaches SoftState at fixed offsets (SSt in raster/raster_structs.i).
 _Static_assert(__builtin_offsetof(SoftState, texSize) == 4, "SSt_texSize is stale");
 _Static_assert(__builtin_offsetof(SoftState, lightVec) == 12, "SSt_lightVec is stale");
+_Static_assert(__builtin_offsetof(SoftState, mipMax) == 20, "SSt_mipMax is stale");
+_Static_assert(__builtin_offsetof(SoftState, mip) == 24, "SSt_mip is stale");
 #endif
 
 /*****************************************************************************/
@@ -34,11 +36,34 @@ static inline ULONG SoftClampCoord(ULONG c, int shift, ULONG mask)
 
 /*****************************************************************************/
 
+// The run's mip level: floor(log2(texels per pixel)) of its larger step, as raster/raster_soft_scan.inc computes it. u and v are
+// normalised (a repeat is 2^24), so a step of s is s * 2^size / 2^24 texels, whose log2 is size + 7 - leading zeros of s.
+static inline int SoftMipLevel(const SoftRun *r, MaggieBase *lib)
+{
+	if(!lib->soft.mipMax)
+		return 0;
+
+	ULONG du = (r->du < 0) ? -(ULONG)r->du : (ULONG)r->du;
+	ULONG dv = (r->dv < 0) ? -(ULONG)r->dv : (ULONG)r->dv;
+	ULONG step = (du > dv) ? du : dv;
+	int lz = step ? __builtin_clz(step) : 32;
+	int level = lib->soft.texSize + 7 - lz;
+
+	if(level < 0)
+		level = 0;
+	if(level > lib->soft.mipMax)
+		level = lib->soft.mipMax;
+	return level;
+}
+
+/*****************************************************************************/
+
 // doZ: 0 no depth, 1 test and write, 2 test only (MAG_DRAWMODE_DEPTH_MASK). Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
 static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, const int bpp32, const int doZ)
 {
-	const UBYTE *tex = lib->soft.texture;
-	int size = lib->soft.texSize;
+	int level = SoftMipLevel(r, lib);
+	const UBYTE *tex = lib->soft.mip[level];
+	int size = lib->soft.texSize - level;
 	int shift = 24 - size;
 	ULONG mask = (1UL << size) - 1;
 	int clamp = lib->soft.clamp;
@@ -222,11 +247,39 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 /*****************************************************************************/
 
+#if PROFILE
+// Pixels and rows the span call will cover, by the same truncation and scissor as the walk: overdraw and span length for the overlay.
+static void SoftCountSpans(int ymin, int ymax, MaggieBase *lib)
+{
+	const magEdgePos *edge = &lib->magEdge[0];
+
+	for(int y = ymin; y < ymax; ++y, ++edge)
+	{
+		int xStart = (int)edge->xPosLeft;
+		int xEnd = (int)edge->xPosRight;
+
+		if(xStart < lib->scissor.x0)
+			xStart = lib->scissor.x0;
+		if(xEnd > lib->scissor.x1)
+			xEnd = lib->scissor.x1;
+		if(xEnd > xStart)
+		{
+			lib->profile.softPixels += xEnd - xStart;
+			lib->profile.softRows++;
+		}
+	}
+}
+#define SOFT_COUNT(ymin, ymax, lib) SoftCountSpans(ymin, ymax, lib)
+#else
+#define SOFT_COUNT(ymin, ymax, lib)
+#endif
+
 // The asm versions in raster/maggie_softraster.s do the work; the C walk above is their reference, and the clamp path.
 #ifdef SOFT_C_ONLY
 #define SOFT_SCAN(name, persp, bpp32, doZ, poly) \
 	static void name(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib)) \
 	{ \
+		SOFT_COUNT(ymin, ymax, lib); \
 		SoftScanlines(ymin, ymax, lib, persp, bpp32, doZ, poly); \
 	}
 #else
@@ -234,6 +287,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 	void name##Asm(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib), REG(a1, const SoftState *s)); \
 	static void name(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib)) \
 	{ \
+		SOFT_COUNT(ymin, ymax, lib); \
 		if(lib->soft.clamp) \
 			SoftScanlines(ymin, ymax, lib, persp, bpp32, doZ, poly); \
 		else \

@@ -9,6 +9,7 @@
 	movem.l	d2-d7/a2-a6,-(a7)
 	lea		-SFr_Size(a7),a7
 	move.l	d1,SFr_rows(a7)
+	move.l	a1,SFr_soft(a7)
 
 	moveq	#0,d2
 	move.w	100(a6),d2				; xres
@@ -81,9 +82,6 @@
 	lea		.zero(pc),a2
 	load	(a2),e0					; through An: pc-relative AMMX operands read 2 bytes early
 	load	SSt_lightVec(a1),e1		; lightC + 1 per word: R, G, B, 1
-	moveq	#0,d5
-	move.w	SSt_texSize(a1),d5
-	move.l	SSt_texture(a1),a6
 
 .row:
 	move.l	SFr_edge(a7),a0
@@ -271,7 +269,42 @@
 .allDone:
 	rts
 
+	; Each run's mip level from its larger texel step: size + 7 - leading zeros, clamped to the uploaded chain (SoftMipLevel in C).
+	; Reached by bsr, so the frame sits 4 bytes further up.
 .run:
+	move.l	SFr_soft+4(a7),a6
+	moveq	#0,d6					; level
+	tst.w	SSt_mipMax(a6)
+	beq.s	.mipDone
+	move.l	a4,d6
+	bpl.s	.duPos
+	neg.l	d6
+.duPos:
+	move.l	a5,d7
+	bpl.s	.dvPos
+	neg.l	d7
+.dvPos:
+	cmp.l	d7,d6
+	bcc.s	.stepMax
+	move.l	d7,d6
+.stepMax:
+	bfffo	d6{0:32},d7				; leading zeros, 32 for a zero step
+	moveq	#7,d6
+	add.w	SSt_texSize(a6),d6
+	sub.l	d7,d6					; size + 7 - leading zeros
+	bpl.s	.notNeg
+	moveq	#0,d6
+.notNeg:
+	moveq	#0,d7
+	move.w	SSt_mipMax(a6),d7
+	cmp.l	d7,d6
+	ble.s	.mipDone
+	move.l	d7,d6
+.mipDone:
+	moveq	#0,d5
+	move.w	SSt_texSize(a6),d5
+	sub.l	d6,d5					; the level's log2 size
+	move.l	SSt_mip(a6,d6.l*4),a6
 	include	"raster/raster_soft_run.inc"
 	rts
 
