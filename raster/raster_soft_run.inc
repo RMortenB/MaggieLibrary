@@ -1,4 +1,4 @@
-; The per-pixel loop of one software run, included once by each variant of raster/raster_soft_scan.inc. The includer sets .bpp (2 or 4) and .doZ.
+; The per-pixel loop of one software run, included once by each variant of raster/raster_soft_scan.inc. The includer sets .bpp (2 or 4) and .doZ (0 none, 1 test and write, 2 test only).
 ; In: d0 count (> 0), d1 u, d2 v, d3 z, d4 light, d5 log2 texture size, a0 dLight, a1 dst, a2 zDst, a3 dz, a4 du, a5 dv, a6 texture, e0 zero, e1 lightC + 1 per word.
 ; Out: d1-d4, a1, a2 advanced as the chipset advances its registers. Clobbers d0, d6, d7, e2, e3.
 ; Point sample, alpha-zero skip, depth test, ((t * l) >> 8) * (lightC + 1) >> 8 as two pmul88, store: what SoftPixels in maggie_softspan.c does.
@@ -17,7 +17,9 @@
 	swap	d7
 	cmp.w	(a2),d7
 	bcc.s	.skip					; z16 >= buffer fails
-	move.w	d7,(a2)
+	ifeq	.doZ-1
+	move.w	d7,(a2)					; .doZ 2 is MAG_DRAWMODE_DEPTH_MASK: test only
+	endc
 	endc
 
 	move.w	d4,d7

@@ -20,6 +20,7 @@ SFr_tmp			EQU	36
 SFr_dLight		EQU	40
 SFr_Size		EQU	44
 
+
 ;------------------------------------------------------------------------------
 
 _SoftScan32Asm:
@@ -59,6 +60,26 @@ _SoftScan32ZPolyAsm:
 .poly = 1
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZMAsm:
+.bpp = 4
+.doZ = 2
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZMPolyAsm:
+.bpp = 4
+.doZ = 2
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMPolyAsm
 
 ;------------------------------------------------------------------------------
 
@@ -102,6 +123,26 @@ _SoftScan16ZPolyAsm:
 
 ;------------------------------------------------------------------------------
 
+_SoftScan16ZMAsm:
+.bpp = 2
+.doZ = 2
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZMPolyAsm:
+.bpp = 2
+.doZ = 2
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMPolyAsm
+
+;------------------------------------------------------------------------------
+
 _SoftScan32AffineAsm:
 .bpp = 4
 .doZ = 0
@@ -142,6 +183,26 @@ _SoftScan32ZAffinePolyAsm:
 
 ;------------------------------------------------------------------------------
 
+_SoftScan32ZMAffineAsm:
+.bpp = 4
+.doZ = 2
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMAffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZMAffinePolyAsm:
+.bpp = 4
+.doZ = 2
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
 _SoftScan16AffineAsm:
 .bpp = 2
 .doZ = 0
@@ -179,3 +240,23 @@ _SoftScan16ZAffinePolyAsm:
 .poly = 1
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZMAffineAsm:
+.bpp = 2
+.doZ = 2
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMAffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZMAffinePolyAsm:
+.bpp = 2
+.doZ = 2
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMAffinePolyAsm

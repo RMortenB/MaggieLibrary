@@ -34,7 +34,7 @@ static inline ULONG SoftClampCoord(ULONG c, int shift, ULONG mask)
 
 /*****************************************************************************/
 
-// Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
+// doZ: 0 no depth, 1 test and write, 2 test only (MAG_DRAWMODE_DEPTH_MASK). Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
 static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, const int bpp32, const int doZ)
 {
 	const UBYTE *tex = lib->soft.texture;
@@ -68,10 +68,10 @@ static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len
 		{
 			UWORD z16 = (UWORD)(r->z >> 16);
 
-			if(z16 < *r->zDst)
-				*r->zDst = z16;
-			else
+			if(z16 >= *r->zDst)
 				draw = 0;
+			else if(doZ == 1)
+				*r->zDst = z16;
 		}
 
 		if(draw)
@@ -245,30 +245,40 @@ SOFT_SCAN(SoftScan32,              1, 1, 0, 0)
 SOFT_SCAN(SoftScan32Poly,          1, 1, 0, 1)
 SOFT_SCAN(SoftScan32Z,             1, 1, 1, 0)
 SOFT_SCAN(SoftScan32ZPoly,         1, 1, 1, 1)
+SOFT_SCAN(SoftScan32ZM,            1, 1, 2, 0)
+SOFT_SCAN(SoftScan32ZMPoly,        1, 1, 2, 1)
 SOFT_SCAN(SoftScan32Affine,        0, 1, 0, 0)
 SOFT_SCAN(SoftScan32AffinePoly,    0, 1, 0, 1)
 SOFT_SCAN(SoftScan32ZAffine,       0, 1, 1, 0)
 SOFT_SCAN(SoftScan32ZAffinePoly,   0, 1, 1, 1)
+SOFT_SCAN(SoftScan32ZMAffine,      0, 1, 2, 0)
+SOFT_SCAN(SoftScan32ZMAffinePoly,  0, 1, 2, 1)
 SOFT_SCAN(SoftScan16,              1, 0, 0, 0)
 SOFT_SCAN(SoftScan16Poly,          1, 0, 0, 1)
 SOFT_SCAN(SoftScan16Z,             1, 0, 1, 0)
 SOFT_SCAN(SoftScan16ZPoly,         1, 0, 1, 1)
+SOFT_SCAN(SoftScan16ZM,            1, 0, 2, 0)
+SOFT_SCAN(SoftScan16ZMPoly,        1, 0, 2, 1)
 SOFT_SCAN(SoftScan16Affine,        0, 0, 0, 0)
 SOFT_SCAN(SoftScan16AffinePoly,    0, 0, 0, 1)
 SOFT_SCAN(SoftScan16ZAffine,       0, 0, 1, 0)
 SOFT_SCAN(SoftScan16ZAffinePoly,   0, 0, 1, 1)
+SOFT_SCAN(SoftScan16ZMAffine,      0, 0, 2, 0)
+SOFT_SCAN(SoftScan16ZMAffinePoly,  0, 0, 2, 1)
 
-// Indexed by affine (4) | depth (2) | 32-bit (1); each entry is the flat and poly pair.
-static const magScanFunc softScanFuncs[8][2] =
+// Indexed by mapping (perspective, affine), depth (none, test and write, test only: MAG_DRAWMODE_DEPTH_MASK) and 16/32-bit; each entry is the flat and poly pair.
+static const magScanFunc softScanFuncs[2][3][2][2] =
 {
-	{ SoftScan16,          SoftScan16Poly },
-	{ SoftScan32,          SoftScan32Poly },
-	{ SoftScan16Z,         SoftScan16ZPoly },
-	{ SoftScan32Z,         SoftScan32ZPoly },
-	{ SoftScan16Affine,    SoftScan16AffinePoly },
-	{ SoftScan32Affine,    SoftScan32AffinePoly },
-	{ SoftScan16ZAffine,   SoftScan16ZAffinePoly },
-	{ SoftScan32ZAffine,   SoftScan32ZAffinePoly },
+	{
+		{ { SoftScan16,          SoftScan16Poly },         { SoftScan32,          SoftScan32Poly } },
+		{ { SoftScan16Z,         SoftScan16ZPoly },        { SoftScan32Z,         SoftScan32ZPoly } },
+		{ { SoftScan16ZM,        SoftScan16ZMPoly },       { SoftScan32ZM,        SoftScan32ZMPoly } },
+	},
+	{
+		{ { SoftScan16Affine,    SoftScan16AffinePoly },   { SoftScan32Affine,    SoftScan32AffinePoly } },
+		{ { SoftScan16ZAffine,   SoftScan16ZAffinePoly },  { SoftScan32ZAffine,   SoftScan32ZAffinePoly } },
+		{ { SoftScan16ZMAffine,  SoftScan16ZMAffinePoly }, { SoftScan32ZMAffine,  SoftScan32ZMAffinePoly } },
+	},
 };
 
 /*****************************************************************************/
@@ -277,10 +287,10 @@ static const magScanFunc softScanFuncs[8][2] =
 void SelectSoftScanFunctions(MaggieBase *lib)
 {
 	UWORD mode = lib->drawMode;
-	int index = ((mode & MAG_DRAWMODE_AFFINE_MAPPING) ? 4 : 0)
-	          | ((mode & MAG_DRAWMODE_DEPTHBUFFER) ? 2 : 0)
-	          | ((mode & MAG_DRAWMODE_32BIT) ? 1 : 0);
+	int affine = (mode & MAG_DRAWMODE_AFFINE_MAPPING) ? 1 : 0;
+	int depth = !(mode & MAG_DRAWMODE_DEPTHBUFFER) ? 0 : (mode & MAG_DRAWMODE_DEPTH_MASK) ? 2 : 1;
+	int bpp32 = (mode & MAG_DRAWMODE_32BIT) ? 1 : 0;
 
-	lib->scanFuncFlat = softScanFuncs[index][0];
-	lib->scanFuncPoly = softScanFuncs[index][1];
+	lib->scanFuncFlat = softScanFuncs[affine][depth][bpp32][0];
+	lib->scanFuncPoly = softScanFuncs[affine][depth][bpp32][1];
 }

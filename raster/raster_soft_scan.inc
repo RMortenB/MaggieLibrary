@@ -1,4 +1,4 @@
-; A software span renderer: SoftScanlines in maggie_softspan.c in asm, in the same arithmetic order. The includer sets .bpp (2 or 4), .doZ, .persp and .poly.
+; A software span renderer: SoftScanlines in maggie_softspan.c in asm, in the same arithmetic order. The includer sets .bpp (2 or 4), .doZ (0 none, 1 test and write, 2 test only), .persp and .poly.
 ; void SoftScanXX(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"), const SoftState *s __asm("a1"))
 ; Two-operand FPU forms only, so it runs on V2 cores; float state in e4-e22, e0-e3 belong to the run loop, e23 is left alone.
 ; Integers reach the FPU through SFr_tmp: an integer data register as FPU source does nothing on the V2.
