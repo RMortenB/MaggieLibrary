@@ -27,7 +27,8 @@ extern struct Library *MaggieBase;
 
 /* Static context lifecycle - replaces OpenLibrary/CloseLibrary. */
 struct Library *magCreateContext(void);
-void            magDeleteContext(struct Library *base);
+/* a0-bound: libmaggie.a is built -mregparm and samples are not, so the base has to be pinned. */
+void            magDeleteContext(struct Library *base __asm("a0"));
 
 void magSetScreenMemory(APTR * pixels __asm("a0"), UWORD xres __asm("d0"), UWORD yres __asm("d1"), APTR _base __asm("a6"));
 #define magSetScreenMemory(pixels, xres, yres) \

@@ -82,7 +82,8 @@ struct Library *magCreateContext(void)
 
 /*****************************************************************************/
 
-void magDeleteContext(struct Library *base)
+// a0-bound to match proto/Maggie_static.h: the library is built -mregparm and its static-link callers are not.
+void magDeleteContext(REG(a0, struct Library *base))
 {
 	MaggieBase *lib = (MaggieBase *)base;
 	if(!lib)

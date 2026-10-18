@@ -41,7 +41,8 @@ BEGIN {
 	print ""
 	print "/* Static context lifecycle - replaces OpenLibrary/CloseLibrary. */"
 	print "struct Library *magCreateContext(void);"
-	print "void            magDeleteContext(struct Library *base);"
+	print "/* a0-bound: libmaggie.a is built -mregparm and samples are not, so the base has to be pinned. */"
+	print "void            magDeleteContext(struct Library *base __asm(\"a0\"));"
 	print ""
 	inblock = 0
 	buf = ""
