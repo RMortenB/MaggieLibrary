@@ -36,8 +36,28 @@ _Static_assert(__builtin_offsetof(magGradients, vowBias) == 32, "Grad_vowBias is
 
 /*****************************************************************************/
 
+// No chipset: keep what maggie_softspan.c needs instead of writing registers. Bilinear, mipmap and the blend modes are not emulated yet.
+
+static void SetupSoft(MaggieBase *lib)
+{
+	magTexture *texture = lib->textures[lib->txtrIndex];
+
+	lib->softTexture = GetTextureData(texture);
+	lib->softTexSize = GetTexSizeIndex(texture);
+	lib->softClamp = 0;
+	lib->softLightRGBA = lib->colour;
+}
+
+/*****************************************************************************/
+
 static void SetupHW(MaggieBase *lib)
 {
+	if(!lib->hasMaggie)
+	{
+		SetupSoft(lib);
+		return;
+	}
+
 	UWORD mode = lib->drawMode;
 	UWORD drawMode = 0;
 	if(mode & MAG_DRAWMODE_BILINEAR)
@@ -101,11 +121,11 @@ static void SetupHW(MaggieBase *lib)
 
 /*****************************************************************************/
 
-// A batch with no Maggie or no bound texture rasterizes nothing, so reject it before transforming/lighting/clipping anything.
+// A batch with no bound texture rasterizes nothing, so reject it before transforming/lighting/clipping anything.
 
 static int CanDraw(MaggieBase *lib)
 {
-	if((!lib->hasMaggie) || (lib->txtrIndex == 0xffff))
+	if(lib->txtrIndex == 0xffff)
 		return 0;
 	return lib->textures[lib->txtrIndex] != NULL;
 }
@@ -135,7 +155,8 @@ static void BeginDrawBatch(MaggieBase *lib)
 
 	// Both perspective mappings want the same edge columns, so the choice above already covers
 	// the divide core; what it adds is the per-primitive register scales.
-	lib->perPixelMapping = (mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
+	lib->perPixelMapping = lib->hasMaggie
+	                    && (mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
 	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
 	right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;

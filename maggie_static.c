@@ -40,7 +40,8 @@ struct Library *magCreateContext(void)
 	}
 
 	lib->initialised = 1;
-	lib->hasMaggie = 1;
+	int board = ApolloBoard(SysBase);
+	lib->hasMaggie = board && !IsV2Board(board);
 
 	InitSemaphore(&lib->lock);
 

@@ -313,6 +313,12 @@ struct MaggieBase
 	magScanFunc scanFuncFlat;		// planar-intensity span renderer
 	magScanFunc scanFuncPoly;		// per-scanline-intensity span renderer
 	int perPixelMapping;			// the divide core is in use, so each primitive also needs MaggieSetupDivide
+
+	// No Maggie: what SetupHW would have written to the registers, for the span renderers in maggie_softspan.c.
+	const UBYTE *softTexture;		// RGBA8888, top level
+	UWORD softTexSize;				// log2 of the texture width
+	UWORD softClamp;
+	ULONG softLightRGBA;
 };
 
 /*****************************************************************************/
@@ -587,6 +593,12 @@ UWORD GetUserIndexBuffer(MaggieBase *lib);
 
 // Resolves lib->scanFuncFlat / lib->scanFuncPoly from drawMode. Once per batch.
 void SelectScanFunctions(MaggieBase *lib);
+// The !hasMaggie half of SelectScanFunctions, in maggie_softspan.c.
+void SelectSoftScanFunctions(MaggieBase *lib);
+
+// The Apollo board ID, 0 off a 68080. Boards 1, 2 and 6 are V2 cores: no Maggie, and no three-operand FPU forms. Called once at init.
+int ApolloBoard(struct ExecBase *SysBase);
+int IsV2Board(int board);
 
 /*****************************************************************************/
 

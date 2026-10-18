@@ -2,6 +2,32 @@
 #include "maggie_debug.h"
 #include <proto/graphics.h>
 #include <string.h>
+#include <exec/execbase.h>
+
+/*****************************************************************************/
+
+// The NDK predates the 68080; Apollo's AttnFlags bit for it.
+#ifndef AFF_68080
+#define AFF_68080	(1 << 10)
+#endif
+
+// The top byte of $dff3fc, read only on a 68080. Build with MAGGIE_FORCE_BOARD=n to run as board n, e.g. 2 for the V2 path on a V4.
+int ApolloBoard(struct ExecBase *SysBase)
+{
+#ifdef MAGGIE_FORCE_BOARD
+	return MAGGIE_FORCE_BOARD;
+#else
+	if(!(SysBase->AttnFlags & AFF_68080))
+		return 0;
+	return *(volatile UBYTE *)0xdff3fc;
+#endif
+}
+
+// Any other 68080 board is taken to have Maggie and the full FPU.
+int IsV2Board(int board)
+{
+	return (board == 1) || (board == 2) || (board == 6);
+}
 
 /*****************************************************************************/
 

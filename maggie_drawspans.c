@@ -94,7 +94,11 @@ void SelectScanFunctions(MaggieBase *lib)
 {
 	UWORD mode = lib->drawMode;
 
-	if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+	if(!lib->hasMaggie)
+	{
+		SelectSoftScanFunctions(lib);
+	}
+	else if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
 	{
 		if(mode & MAG_DRAWMODE_DEPTHBUFFER)
 		{

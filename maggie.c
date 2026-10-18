@@ -170,7 +170,8 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 
 	lib->gfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 0UL);
 	lib->initialised = 1;
-	lib->hasMaggie = 1; // Todo : test for Maggie hardware
+	int board = ApolloBoard(SysBase);
+	lib->hasMaggie = board && !IsV2Board(board);
 
 	InitSemaphore(&lib->lock);
 

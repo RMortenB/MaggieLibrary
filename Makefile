@@ -22,6 +22,7 @@ SOURCES=maggie.c \
 		maggie_setuptri.s \
 		maggie_setuppoly.s \
 		maggie_divsetup.c \
+		maggie_softspan.c \
 		maggie_dxt1.c \
 		maggie_stabs.c \
 		maggie_debug.c
@@ -61,6 +62,14 @@ CFLAGS=-std=c11 -fexcess-precision=fast -noixemul -Ofast -fno-unsafe-math-optimi
 # Must be a number: it is passed through as the value of the PROFILE macro.
 ifdef PROFILE
 CFLAGS += -DPROFILE=$(PROFILE)
+endif
+
+# Treats the machine as Apollo board n, e.g. 2 runs the V2 path (software spans, two-operand
+# asm) on a V4. Only maggie_funcs.o reads it, and nothing rebuilds on a changed -D, so touch
+# maggie_funcs.c when switching.
+#   make MAGGIE_FORCE_BOARD=2
+ifdef MAGGIE_FORCE_BOARD
+CFLAGS += -DMAGGIE_FORCE_BOARD=$(MAGGIE_FORCE_BOARD)
 endif
 
 LFLAGS=-nostartfiles
