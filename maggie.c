@@ -172,6 +172,7 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 	lib->initialised = 1;
 	int board = ApolloBoard(SysBase);
 	lib->hasMaggie = board && !IsV2Board(board);
+	lib->twoOperandFPU = IsV2Board(board);
 
 	InitSemaphore(&lib->lock);
 

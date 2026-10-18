@@ -144,7 +144,14 @@ static void BeginDrawBatch(MaggieBase *lib)
 	magDrawLineFunc left;
 	magDrawLineFunc right;
 
-	if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+	if(lib->twoOperandFPU)
+	{
+		if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+			left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftZV2 : DrawEdgeLeftV2;
+		else
+			left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftWZV2 : DrawEdgeLeftWV2;
+	}
+	else if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
 	{
 		left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftZ : DrawEdgeLeft;
 	}
@@ -159,7 +166,10 @@ static void BeginDrawBatch(MaggieBase *lib)
 	                    && (mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
 	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
-	right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
+	if(lib->twoOperandFPU)
+		right = lib->sourceIsPoly ? DrawEdgeRightIV2 : DrawEdgeRightV2;
+	else
+		right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
 
 	if(mode & MAG_DRAWMODE_CULL_CCW)
 	{
@@ -368,7 +378,7 @@ static void NormaliseClippedVertexBuffer(struct MaggieTransVertex *vtx, int nVer
 
 static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVertex *vtx1, struct MaggieTransVertex *vtx2, MaggieBase *lib)
 {
-	if(!MaggieSetupTri(vtx0, vtx1, vtx2, lib))
+	if(!(lib->twoOperandFPU ? MaggieSetupTriV2 : MaggieSetupTri)(vtx0, vtx1, vtx2, lib))
 		return;
 
 	if(lib->perPixelMapping)
@@ -390,7 +400,7 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 	if(nVerts < 3)
 		return;
 
-	if(!MaggieSetupPoly(vtx, NULL, nVerts, lib))
+	if(!(lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, NULL, nVerts, lib))
 		return;
 
 	if(lib->perPixelMapping)
@@ -415,7 +425,7 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 	if(nIndx < 3)
 		return;
 
-	if(!MaggieSetupPoly(vtx, indx, nIndx, lib))
+	if(!(lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, indx, nIndx, lib))
 		return;
 
 	if(lib->perPixelMapping)

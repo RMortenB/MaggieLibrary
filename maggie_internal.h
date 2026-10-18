@@ -319,6 +319,7 @@ struct MaggieBase
 	UWORD softTexSize;				// log2 of the texture width
 	UWORD softClamp;
 	ULONG softLightRGBA;
+	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
 };
 
 /*****************************************************************************/
@@ -518,6 +519,14 @@ ULONG TransformClipProject(struct MaggieTransVertex *clipDst __asm("a0"),
 				int nVerts __asm("d0"),
 				float scaleX __asm("fp0"),
 				float scaleY __asm("fp1"));
+ULONG TransformClipProjectV2(struct MaggieTransVertex *clipDst __asm("a0"),
+				struct MaggieTransVertex *screenDst __asm("a1"),
+				const vec3 *src __asm("a2"),
+				UBYTE *clipCodes __asm("a3"),
+				const mat4 *mvp __asm("a4"),
+				int nVerts __asm("d0"),
+				float scaleX __asm("fp0"),
+				float scaleY __asm("fp1"));
 void TexGenBuffer(VertexBufferMemory *src, int startIndex, int nVerts, MaggieBase *lib);
 
 
@@ -615,6 +624,16 @@ ULONG MaggieSetupPoly(struct MaggieTransVertex *vtx __asm("a0"),
 				int n __asm("d0"),
 				MaggieBase *lib __asm("a6"));
 
+// The same two for V2 cores, from v2/ (see fpu2op.awk).
+ULONG MaggieSetupTriV2(struct MaggieTransVertex *v0 __asm("a0"),
+				struct MaggieTransVertex *v1 __asm("a1"),
+				struct MaggieTransVertex *v2 __asm("a2"),
+				MaggieBase *lib __asm("a6"));
+ULONG MaggieSetupPolyV2(struct MaggieTransVertex *vtx __asm("a0"),
+				const UWORD *indx __asm("a1"),
+				int n __asm("d0"),
+				MaggieBase *lib __asm("a6"));
+
 /*****************************************************************************/
 
 // The extra per-primitive scales MAG_DRAWMODE_PERPIXEL_MAPPING needs, in maggie_divsetup.c.
@@ -651,5 +670,12 @@ EDGE_WALKER(DrawEdgeLeftZ);
 EDGE_WALKER(DrawEdgeLeft);
 EDGE_WALKER(DrawEdgeRightI);
 EDGE_WALKER(DrawEdgeRight);
+
+EDGE_WALKER(DrawEdgeLeftWZV2);
+EDGE_WALKER(DrawEdgeLeftWV2);
+EDGE_WALKER(DrawEdgeLeftZV2);
+EDGE_WALKER(DrawEdgeLeftV2);
+EDGE_WALKER(DrawEdgeRightIV2);
+EDGE_WALKER(DrawEdgeRightV2);
 
 #endif // MAGGIE_INTERNAL_H_INCLUDED

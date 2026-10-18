@@ -125,7 +125,7 @@ ULONG TransformClipProjectBuffer(VertexBufferMemory *vbMem, int startVtx, int nV
 	updateMatrices(lib);
 	float offsetScaleX = (lib->xres + 0.5f) * 0.5f;
 	float offsetScaleY = (lib->yres + 0.5f) * 0.5f;
-	ULONG codes = TransformClipProject(&vbMem->transVerts[startVtx], &vbMem->screenVerts[startVtx], &vbMem->positions[startVtx], &vbMem->clipCodes[startVtx], &lib->modelViewProj, nVerts, offsetScaleX, offsetScaleY);
+	ULONG codes = (lib->twoOperandFPU ? TransformClipProjectV2 : TransformClipProject)(&vbMem->transVerts[startVtx], &vbMem->screenVerts[startVtx], &vbMem->positions[startVtx], &vbMem->clipCodes[startVtx], &lib->modelViewProj, nVerts, offsetScaleX, offsetScaleY);
 #if PROFILE
 	lib->profile.trans += GetClocks() - transStart;
 #endif

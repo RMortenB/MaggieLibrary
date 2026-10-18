@@ -77,6 +77,12 @@ LDLIBS=
 
 OBJSC=$(SOURCES:.c=.o)
 OBJS=$(OBJSC:.s=.o)
+# The V2 cores (Apollo boards 1, 2, 6) lack the three-operand FPU forms, so the asm the software
+# path runs is assembled a second time with them expanded to two-operand pairs (fpu2op.awk), its
+# public symbols suffixed V2. MaggiePresent's board ID picks the set at init.
+V2_SOURCES=maggie_setuptri.s maggie_setuppoly.s maggie_edgewalk.s maggie_buffers.s
+V2_OBJS=$(addprefix v2/,$(V2_SOURCES:.s=.o))
+OBJS+=$(V2_OBJS)
 DEPS=$(filter %.d,$(SOURCES:.c=.d))
 
 # Static-library variant: the same objects as the resident build, minus the
@@ -104,11 +110,23 @@ strip:
 
 clean:
 	rm -f $(OBJS) $(DEPS) maggie_static.o maggie_static.d $(TARGET) $(STATIC_TARGET)
+	rm -rf v2
 
 # The .s files have no automatic dependency scanning, so name the shared include
 # explicitly - it carries the hardcoded MaggieBase offsets.
 raster/maggie_raster.o maggie_buffers.o maggie_edgewalk.o maggie_setuptri.o maggie_setuppoly.o: raster/raster_structs.i
 maggie_edgewalk.o: raster/edge_walk.inc
+
+v2/%.s: %.s fpu2op.awk
+	@mkdir -p $(dir $@)
+	awk -f fpu2op.awk $< > $@
+
+v2/raster/edge_walk.inc: raster/edge_walk.inc fpu2op.awk
+	@mkdir -p $(dir $@)
+	awk -f fpu2op.awk $< > $@
+
+$(V2_OBJS): raster/raster_structs.i
+v2/maggie_edgewalk.o: v2/raster/edge_walk.inc
 raster/maggie_raster.o: raster/raster_affine.inc raster/raster_affine_depth.inc \
 	raster/raster_perspective16.inc raster/raster_perspective16_depth.inc \
 	raster/raster_perspective_hw.inc
