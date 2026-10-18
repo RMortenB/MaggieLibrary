@@ -125,7 +125,7 @@ typedef struct MaggieBase MaggieBase;
 
 /*****************************************************************************/
 
-// The register state of one software run: start values, per-pixel deltas, and the destinations the chipset advances. Mirrored by SRun in raster/raster_structs.i.
+// The register state of one software run: start values, per-pixel deltas, and the destinations the chipset advances.
 typedef struct
 {
 	UBYTE *dst;
@@ -145,7 +145,7 @@ typedef struct
 	UWORD texSize;					// log2 of the texture width
 	UWORD clamp;
 	ULONG lightRGBA;
-	UWORD lightVec[4];				// lightRGBA's R, G, B plus one, then 1: the second pmul88 in raster_soft_run.inc
+	UWORD lightVec[4];				// lightRGBA's R, G, B plus one, then 1: the second pmul88 in raster/raster_soft_run.inc
 } SoftState;
 
 /*****************************************************************************/

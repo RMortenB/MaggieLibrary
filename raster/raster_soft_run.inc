@@ -1,32 +1,7 @@
-; One software run: what SoftPixels in maggie_softspan.c does, in AMMX. The includer sets .bpp (2 or 4) and .doZ.
-; void SoftRunXX(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"))
-; Point sample, alpha-zero skip, depth test, ((t * l) >> 8) * (lightC + 1) >> 8 as two pmul88, store. Advances r as the chipset advances its registers.
-; Uses only E0-E3 of the E bank; saves every D/A register it touches.
-
-	tst.l	d0
-	ble.w	.none
-
-	movem.l	d2-d7/a2-a6,-(a7)
-	move.l	a0,-(a7)				; r, written back at the end
-
-	lea		.zero(pc),a6
-	load	(a6),e0					; through An: the pc-relative load read code, not .zero
-	load	SSt_lightVec(a1),e1		; lightC + 1 per word: R, G, B, 1
-	moveq	#0,d5
-	move.w	SSt_texSize(a1),d5
-	move.l	SSt_texture(a1),a6
-
-	move.l	SRun_dst(a0),a1
-	move.l	SRun_zDst(a0),a2
-	move.l	SRun_u(a0),d1
-	move.l	SRun_v(a0),d2
-	move.l	SRun_du(a0),a4
-	move.l	SRun_dv(a0),a5
-	move.l	SRun_z(a0),d3
-	move.l	SRun_dz(a0),a3
-	moveq	#0,d4
-	move.w	SRun_light(a0),d4
-	move.w	SRun_dLight(a0),a0		; sign-extended; added back as a word
+; The per-pixel loop of one software run, included once by each variant of raster/raster_soft_scan.inc. The includer sets .bpp (2 or 4) and .doZ.
+; In: d0 count (> 0), d1 u, d2 v, d3 z, d4 light, d5 log2 texture size, a0 dLight, a1 dst, a2 zDst, a3 dz, a4 du, a5 dv, a6 texture, e0 zero, e1 lightC + 1 per word.
+; Out: d1-d4, a1, a2 advanced as the chipset advances its registers. Clobbers d0, d6, d7, e2, e3.
+; Point sample, alpha-zero skip, depth test, ((t * l) >> 8) * (lightC + 1) >> 8 as two pmul88, store: what SoftPixels in maggie_softspan.c does.
 
 .pixel:
 	bfextu	d2{8:d5},d6				; ty
@@ -72,19 +47,3 @@
 	add.w	a0,d4
 	subq.l	#1,d0
 	bne.s	.pixel
-
-	move.l	(a7)+,a0
-	move.l	a1,SRun_dst(a0)
-	move.l	a2,SRun_zDst(a0)
-	move.l	d1,SRun_u(a0)
-	move.l	d2,SRun_v(a0)
-	move.l	d3,SRun_z(a0)
-	move.w	d4,SRun_light(a0)
-
-	movem.l	(a7)+,d2-d7/a2-a6
-.none:
-	rts
-
-	cnop	0,8
-.zero:
-	dc.l	0,0

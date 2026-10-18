@@ -3,36 +3,179 @@
 	include <exec/types.i>
 	include "raster/raster_structs.i"
 
-; The software runs maggie_softspan.c calls when there is no Maggie, one per output format and depth mode.
+; The software span renderers maggie_softspan.c's wrappers call when there is no Maggie: raster/raster_soft_scan.inc
+; once per mapping, output format, depth mode and intensity source.
+
+; The stack frame raster_soft_scan.inc keeps its row state in.
+SFr_rows		EQU	0
+SFr_edge		EQU	4
+SFr_pix			EQU	8
+SFr_zRow		EQU	12
+SFr_pixStep		EQU	16
+SFr_zStep		EQU	20
+SFr_sx0			EQU	24
+SFr_sx1			EQU	28
+SFr_len			EQU	32
+SFr_tmp			EQU	36
+SFr_dLight		EQU	40
+SFr_Size		EQU	44
 
 ;------------------------------------------------------------------------------
 
-_SoftRun32:
+_SoftScan32Asm:
 .bpp = 4
 .doZ = 0
-	include "raster/raster_soft_run.inc"
-	public _SoftRun32
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32Asm
 
 ;------------------------------------------------------------------------------
 
-_SoftRun32Z:
+_SoftScan32PolyAsm:
+.bpp = 4
+.doZ = 0
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32PolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZAsm:
 .bpp = 4
 .doZ = 1
-	include "raster/raster_soft_run.inc"
-	public _SoftRun32Z
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZAsm
 
 ;------------------------------------------------------------------------------
 
-_SoftRun16:
+_SoftScan32ZPolyAsm:
+.bpp = 4
+.doZ = 1
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16Asm:
 .bpp = 2
 .doZ = 0
-	include "raster/raster_soft_run.inc"
-	public _SoftRun16
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16Asm
 
 ;------------------------------------------------------------------------------
 
-_SoftRun16Z:
+_SoftScan16PolyAsm:
+.bpp = 2
+.doZ = 0
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16PolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZAsm:
 .bpp = 2
 .doZ = 1
-	include "raster/raster_soft_run.inc"
-	public _SoftRun16Z
+.persp = 1
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZPolyAsm:
+.bpp = 2
+.doZ = 1
+.persp = 1
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32AffineAsm:
+.bpp = 4
+.doZ = 0
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32AffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32AffinePolyAsm:
+.bpp = 4
+.doZ = 0
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32AffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZAffineAsm:
+.bpp = 4
+.doZ = 1
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZAffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZAffinePolyAsm:
+.bpp = 4
+.doZ = 1
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16AffineAsm:
+.bpp = 2
+.doZ = 0
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16AffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16AffinePolyAsm:
+.bpp = 2
+.doZ = 0
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16AffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZAffineAsm:
+.bpp = 2
+.doZ = 1
+.persp = 0
+.poly = 0
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZAffineAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZAffinePolyAsm:
+.bpp = 2
+.doZ = 1
+.persp = 0
+.poly = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZAffinePolyAsm

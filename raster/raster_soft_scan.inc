@@ -1,0 +1,280 @@
+; A software span renderer: SoftScanlines in maggie_softspan.c in asm, in the same arithmetic order. The includer sets .bpp (2 or 4), .doZ, .persp and .poly.
+; void SoftScanXX(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"), const SoftState *s __asm("a1"))
+; Two-operand FPU forms only, so it runs on V2 cores; float state in e4-e22, e0-e3 belong to the run loop, e23 is left alone.
+; Integers reach the FPU through SFr_tmp: an integer data register as FPU source does nothing on the V2.
+
+	sub.l	d0,d1
+	ble.w	.allDone
+
+	movem.l	d2-d7/a2-a6,-(a7)
+	lea		-SFr_Size(a7),a7
+	move.l	d1,SFr_rows(a7)
+
+	moveq	#0,d2
+	move.w	100(a6),d2				; xres
+	move.l	d0,d3
+	mulu.l	d2,d3					; ymin * xres
+	GetScreenPtr a2
+	lea		(a2,d3.l*.bpp),a2
+	move.l	a2,SFr_pix(a7)
+	GetDepthPtr a2
+	lea		(a2,d3.l*2),a2
+	move.l	a2,SFr_zRow(a7)
+	move.l	d2,d3
+	mulu.l	#.bpp,d3
+	move.l	d3,SFr_pixStep(a7)
+	add.l	d2,d2
+	move.l	d2,SFr_zStep(a7)
+	GetScissorPtr a2
+	move.l	Scsr_x0(a2),SFr_sx0(a7)
+	move.l	Scsr_x1(a2),SFr_sx1(a7)
+	GetEdgesPtr a0
+	move.l	a0,SFr_edge(a7)
+
+	GetGradientsPtr a2
+	fmove.s	Grad_oowDDA(a2),e5		; wDDA
+	fmove.s	Grad_uowDDA(a2),e6		; uDDA
+	fmove.s	Grad_vowDDA(a2),e7		; vDDA
+	fmove.s	Grad_zDDA(a2),e8		; zDDA
+	fmove.s	Grad_iDDA(a2),e9		; iDDA
+	fmove	e5,e10
+	fmul.s	#$41800000,e10			; wDDA * 16
+	fmove	e6,e11
+	fmul.s	#$41800000,e11
+	fmove	e7,e12
+	fmul.s	#$41800000,e12
+
+	fmove	e8,e19
+	fintrz	e19,e19
+	fmove.l	e19,d6
+	move.l	d6,a3					; dz, the same for every row
+
+	ifeq	.persp
+	ifne	.poly
+	; Affine polygons take intensity's DDA from the middle scanline, once.
+	move.l	SFr_rows(a7),d2
+	lsr.l	#1,d2
+	lsl.l	#5,d2					; * EPos_Size
+	lea		(a0,d2.l),a2
+	fmove.s	EPos_xPosRight(a2),e19
+	fsub.s	EPos_xPosLeft(a2),e19
+	fmove.s	#$3f800000,e20
+	fdiv	e19,e20					; 1 / xDiff
+	fmove.s	EPos_iRight(a2),e9
+	fsub.s	EPos_iLeft(a2),e9
+	fmul	e20,e9					; iDDA
+	endc
+	fmove	e6,e19
+	fintrz	e19,e19
+	fmove.l	e19,d6
+	move.l	d6,a4					; du
+	fmove	e7,e19
+	fintrz	e19,e19
+	fmove.l	e19,d6
+	move.l	d6,a5					; dv
+	fmove	e9,e19
+	fintrz	e19,e19
+	fmove.l	e19,d6
+	move.w	d6,SFr_dLight(a7)
+	endc
+
+	lea		.zero(pc),a2
+	load	(a2),e0					; through An: pc-relative AMMX operands read 2 bytes early
+	load	SSt_lightVec(a1),e1		; lightC + 1 per word: R, G, B, 1
+	moveq	#0,d5
+	move.w	SSt_texSize(a1),d5
+	move.l	SSt_texture(a1),a6
+
+.row:
+	move.l	SFr_edge(a7),a0
+	fmove.s	EPos_xPosLeft(a0),e19
+	fmove	e19,e20
+	fintrz	e20,e20
+	fmove.l	e20,d6					; xStart = (int)xLeft
+	fmove.s	EPos_xPosRight(a0),e20
+	fintrz	e20,e20
+	fmove.l	e20,d7					; xEnd = (int)xRight
+
+	cmp.l	SFr_sx0(a7),d6
+	bge.s	.noClipX0
+	move.l	SFr_sx0(a7),d6
+.noClipX0:
+	cmp.l	SFr_sx1(a7),d7
+	ble.s	.noClipX1
+	move.l	SFr_sx1(a7),d7
+.noClipX1:
+	sub.l	d6,d7					; len
+	ble.w	.next
+	move.l	d7,d0
+
+	move.l	d6,SFr_tmp(a7)
+	fmove.l	SFr_tmp(a7),e13
+	fadd.s	#$3f800000,e13
+	fsub	e19,e13					; preStep = 1 + xStart - xLeft
+
+	move.l	SFr_pix(a7),a1
+	lea		(a1,d6.l*.bpp),a1
+	ifne	.doZ
+	move.l	SFr_zRow(a7),a2
+	lea		(a2,d6.l*2),a2
+	endc
+
+	ifne	.doZ
+	fmove	e13,e19
+	fmul	e8,e19
+	fadd.s	EPos_zLeft(a0),e19
+	fsub.s	#$4f000000,e19
+	fintrz	e19,e19
+	fmove.l	e19,d3
+	add.l	#$80000000,d3			; z, the asm's unsigned conversion
+	endc
+
+	ifeq	.persp
+	;---- affine: one run per row ----
+	fmove	e13,e19
+	fmul	e9,e19
+	fadd.s	EPos_iLeft(a0),e19
+	fintrz	e19,e19
+	fmove.l	e19,d4					; light
+	fmove	e13,e19
+	fmul	e6,e19
+	fadd.s	EPos_uLeft(a0),e19
+	fintrz	e19,e19
+	fmove.l	e19,d1					; u
+	fmove	e13,e19
+	fmul	e7,e19
+	fadd.s	EPos_vLeft(a0),e19
+	fintrz	e19,e19
+	fmove.l	e19,d2					; v
+	move.w	SFr_dLight(a7),a0
+	bsr.w	.run
+	bra.w	.next
+
+	else
+	;---- perspective: divide every 16 pixels ----
+	ifne	.poly
+	fmove.s	EPos_xPosRight(a0),e20
+	fsub.s	EPos_xPosLeft(a0),e20
+	fmove.s	#$3f800000,e22
+	fdiv	e20,e22					; 1 / xDiff
+	fmove.s	EPos_iRight(a0),e20
+	fsub.s	EPos_iLeft(a0),e20
+	fmul	e20,e22					; iDDA for this row
+	else
+	fmove	e9,e22
+	endc
+
+	fmove	e13,e14
+	fmul	e5,e14
+	fadd.s	EPos_oowLeft(a0),e14	; wPos
+	fmove	e13,e15
+	fmul	e6,e15
+	fadd.s	EPos_uLeft(a0),e15		; uPos
+	fmove	e13,e16
+	fmul	e7,e16
+	fadd.s	EPos_vLeft(a0),e16		; vPos
+	fmove	e15,e17
+	fdiv	e14,e17					; u0
+	fmove	e16,e18
+	fdiv	e14,e18					; v0
+
+	fmove	e13,e19
+	fmul	e22,e19
+	fadd.s	EPos_iLeft(a0),e19
+	fintrz	e19,e19
+	fmove.l	e19,d4					; light
+	fmove	e22,e19
+	fintrz	e19,e19
+	fmove.l	e19,d6
+	move.w	d6,a0					; dLight
+	fmove	e17,e19
+	fintrz	e19,e19
+	fmove.l	e19,d1					; u
+	fmove	e18,e19
+	fintrz	e19,e19
+	fmove.l	e19,d2					; v
+
+.runs:
+	cmp.l	#16,d0
+	blt.w	.tail
+	move.l	d0,SFr_len(a7)
+	fadd	e10,e14
+	fadd	e11,e15
+	fadd	e12,e16
+	fmove	e15,e19
+	fdiv	e14,e19					; u1
+	fmove	e16,e20
+	fdiv	e14,e20					; v1
+	fmove	e19,e21
+	fsub	e17,e21
+	fmul.s	#$3d800000,e21			; / 16
+	fintrz	e21,e21
+	fmove.l	e21,d6
+	move.l	d6,a4					; du
+	fmove	e20,e21
+	fsub	e18,e21
+	fmul.s	#$3d800000,e21
+	fintrz	e21,e21
+	fmove.l	e21,d6
+	move.l	d6,a5					; dv
+	fmove	e19,e17
+	fmove	e20,e18
+	moveq	#16,d0
+	bsr.w	.run
+	move.l	SFr_len(a7),d0
+	sub.l	#16,d0
+	bne.w	.runs
+	bra.w	.next
+
+.tail:
+	move.l	d0,SFr_tmp(a7)
+	fmove.l	SFr_tmp(a7),e19			; len
+	fmove.s	#$3f800000,e20
+	fdiv	e19,e20					; ooLen
+	fmove	e5,e21
+	fmul	e19,e21
+	fadd	e21,e14
+	fmove	e6,e21
+	fmul	e19,e21
+	fadd	e21,e15
+	fmove	e7,e21
+	fmul	e19,e21
+	fadd	e21,e16
+	fmove	e15,e21
+	fdiv	e14,e21
+	fsub	e17,e21
+	fmul	e20,e21
+	fintrz	e21,e21
+	fmove.l	e21,d6
+	move.l	d6,a4					; du
+	fmove	e16,e21
+	fdiv	e14,e21
+	fsub	e18,e21
+	fmul	e20,e21
+	fintrz	e21,e21
+	fmove.l	e21,d6
+	move.l	d6,a5					; dv
+	bsr.w	.run
+	endc
+
+.next:
+	add.l	#EPos_Size,SFr_edge(a7)
+	move.l	SFr_pixStep(a7),d6
+	add.l	d6,SFr_pix(a7)
+	move.l	SFr_zStep(a7),d6
+	add.l	d6,SFr_zRow(a7)
+	subq.l	#1,SFr_rows(a7)
+	bne.w	.row
+
+	lea		SFr_Size(a7),a7
+	movem.l	(a7)+,d2-d7/a2-a6
+.allDone:
+	rts
+
+.run:
+	include	"raster/raster_soft_run.inc"
+	rts
+
+	cnop	0,8
+.zero:
+	dc.l	0,0

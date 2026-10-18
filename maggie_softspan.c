@@ -6,18 +6,9 @@
 /*****************************************************************************/
 
 #ifndef SOFT_C_ONLY
-// raster/raster_soft_run.inc reaches both structs at fixed offsets (SRun / SSt in raster/raster_structs.i).
-_Static_assert(__builtin_offsetof(SoftRun, dz) == 28, "SRun_dz is stale");
-_Static_assert(__builtin_offsetof(SoftRun, light) == 32, "SRun_light is stale");
-_Static_assert(__builtin_offsetof(SoftRun, dLight) == 34, "SRun_dLight is stale");
+// raster/raster_soft_scan.inc reaches SoftState at fixed offsets (SSt in raster/raster_structs.i).
 _Static_assert(__builtin_offsetof(SoftState, texSize) == 4, "SSt_texSize is stale");
 _Static_assert(__builtin_offsetof(SoftState, lightVec) == 12, "SSt_lightVec is stale");
-
-// The AMMX runs in raster/maggie_softraster.s; the C loop below stays as their reference and the clamp path.
-void SoftRun32(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
-void SoftRun32Z(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
-void SoftRun16(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
-void SoftRun16Z(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
 #endif
 
 /*****************************************************************************/
@@ -46,17 +37,6 @@ static inline ULONG SoftClampCoord(ULONG c, int shift, ULONG mask)
 // Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
 static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, const int bpp32, const int doZ)
 {
-#ifndef SOFT_C_ONLY
-	if(!lib->soft.clamp)
-	{
-		if(bpp32)
-			(doZ ? SoftRun32Z : SoftRun32)(r, len, &lib->soft);
-		else
-			(doZ ? SoftRun16Z : SoftRun16)(r, len, &lib->soft);
-		return;
-	}
-#endif
-
 	const UBYTE *tex = lib->soft.texture;
 	int size = lib->soft.texSize;
 	int shift = 24 - size;
@@ -242,11 +222,24 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 /*****************************************************************************/
 
+// The asm versions in raster/maggie_softraster.s do the work; the C walk above is their reference, and the clamp path.
+#ifdef SOFT_C_ONLY
 #define SOFT_SCAN(name, persp, bpp32, doZ, poly) \
 	static void name(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib)) \
 	{ \
 		SoftScanlines(ymin, ymax, lib, persp, bpp32, doZ, poly); \
 	}
+#else
+#define SOFT_SCAN(name, persp, bpp32, doZ, poly) \
+	void name##Asm(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib), REG(a1, const SoftState *s)); \
+	static void name(REG(d0, int ymin), REG(d1, int ymax), REG(a6, MaggieBase *lib)) \
+	{ \
+		if(lib->soft.clamp) \
+			SoftScanlines(ymin, ymax, lib, persp, bpp32, doZ, poly); \
+		else \
+			name##Asm(ymin, ymax, lib, &lib->soft); \
+	}
+#endif
 
 SOFT_SCAN(SoftScan32,              1, 1, 0, 0)
 SOFT_SCAN(SoftScan32Poly,          1, 1, 0, 1)
