@@ -152,7 +152,7 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 	texture->texSize = size;
 	texture->mipMaps = 0;
 	texture->allocPtr = mem;
-	texture->format = MAG_TEXFMT_DXT1;
+	texture->format = format;
 	texture->memSize = txtrMemSize;
 	lib->textures[txtr] = texture;
 
