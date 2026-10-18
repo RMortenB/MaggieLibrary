@@ -5,18 +5,20 @@
 
 /*****************************************************************************/
 
-// The register state of one run: start values, per-pixel deltas, and the destinations the chipset advances.
-typedef struct
-{
-	UBYTE *dst;
-	UWORD *zDst;
-	ULONG u, v;
-	LONG du, dv;
-	ULONG z;
-	LONG dz;
-	UWORD light;
-	WORD dLight;
-} SoftRun;
+#ifndef SOFT_C_ONLY
+// raster/raster_soft_run.inc reaches both structs at fixed offsets (SRun / SSt in raster/raster_structs.i).
+_Static_assert(__builtin_offsetof(SoftRun, dz) == 28, "SRun_dz is stale");
+_Static_assert(__builtin_offsetof(SoftRun, light) == 32, "SRun_light is stale");
+_Static_assert(__builtin_offsetof(SoftRun, dLight) == 34, "SRun_dLight is stale");
+_Static_assert(__builtin_offsetof(SoftState, texSize) == 4, "SSt_texSize is stale");
+_Static_assert(__builtin_offsetof(SoftState, lightVec) == 12, "SSt_lightVec is stale");
+
+// The AMMX runs in raster/maggie_softraster.s; the C loop below stays as their reference and the clamp path.
+void SoftRun32(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
+void SoftRun32Z(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
+void SoftRun16(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
+void SoftRun16Z(SoftRun *r __asm("a0"), int len __asm("d0"), const SoftState *s __asm("a1"));
+#endif
 
 /*****************************************************************************/
 
@@ -44,14 +46,25 @@ static inline ULONG SoftClampCoord(ULONG c, int shift, ULONG mask)
 // Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
 static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, const int bpp32, const int doZ)
 {
-	const UBYTE *tex = lib->softTexture;
-	int size = lib->softTexSize;
+#ifndef SOFT_C_ONLY
+	if(!lib->soft.clamp)
+	{
+		if(bpp32)
+			(doZ ? SoftRun32Z : SoftRun32)(r, len, &lib->soft);
+		else
+			(doZ ? SoftRun16Z : SoftRun16)(r, len, &lib->soft);
+		return;
+	}
+#endif
+
+	const UBYTE *tex = lib->soft.texture;
+	int size = lib->soft.texSize;
 	int shift = 24 - size;
 	ULONG mask = (1UL << size) - 1;
-	int clamp = lib->softClamp;
-	ULONG lightR = ((lib->softLightRGBA >> 16) & 0xff) + 1;
-	ULONG lightG = ((lib->softLightRGBA >> 8) & 0xff) + 1;
-	ULONG lightB = (lib->softLightRGBA & 0xff) + 1;
+	int clamp = lib->soft.clamp;
+	ULONG lightR = ((lib->soft.lightRGBA >> 16) & 0xff) + 1;
+	ULONG lightG = ((lib->soft.lightRGBA >> 8) & 0xff) + 1;
+	ULONG lightB = (lib->soft.lightRGBA & 0xff) + 1;
 
 	for(int i = 0; i < len; ++i)
 	{

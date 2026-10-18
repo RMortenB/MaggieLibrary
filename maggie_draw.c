@@ -42,10 +42,14 @@ static void SetupSoft(MaggieBase *lib)
 {
 	magTexture *texture = lib->textures[lib->txtrIndex];
 
-	lib->softTexture = GetTextureData(texture);
-	lib->softTexSize = GetTexSizeIndex(texture);
-	lib->softClamp = 0;
-	lib->softLightRGBA = lib->colour;
+	lib->soft.texture = GetTextureData(texture);
+	lib->soft.texSize = GetTexSizeIndex(texture);
+	lib->soft.clamp = 0;
+	lib->soft.lightRGBA = lib->colour;
+	lib->soft.lightVec[0] = ((lib->colour >> 16) & 0xff) + 1;
+	lib->soft.lightVec[1] = ((lib->colour >> 8) & 0xff) + 1;
+	lib->soft.lightVec[2] = (lib->colour & 0xff) + 1;
+	lib->soft.lightVec[3] = 1;
 }
 
 /*****************************************************************************/

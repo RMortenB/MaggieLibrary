@@ -125,6 +125,31 @@ typedef struct MaggieBase MaggieBase;
 
 /*****************************************************************************/
 
+// The register state of one software run: start values, per-pixel deltas, and the destinations the chipset advances. Mirrored by SRun in raster/raster_structs.i.
+typedef struct
+{
+	UBYTE *dst;
+	UWORD *zDst;
+	ULONG u, v;
+	LONG du, dv;
+	ULONG z;
+	LONG dz;
+	UWORD light;
+	WORD dLight;
+} SoftRun;
+
+// No Maggie: the per-batch state SetupHW keeps instead of writing registers. Mirrored by SSt in raster/raster_structs.i.
+typedef struct
+{
+	const UBYTE *texture;			// RGBA8888, top level
+	UWORD texSize;					// log2 of the texture width
+	UWORD clamp;
+	ULONG lightRGBA;
+	UWORD lightVec[4];				// lightRGBA's R, G, B plus one, then 1: the second pmul88 in raster_soft_run.inc
+} SoftState;
+
+/*****************************************************************************/
+
 // Per-batch bound rasterizer entry points, resolved once per magDraw* call from drawMode.
 
 typedef void (*magDrawLineFunc)(void *edge __asm("a0"),
@@ -315,10 +340,7 @@ struct MaggieBase
 	int perPixelMapping;			// the divide core is in use, so each primitive also needs MaggieSetupDivide
 
 	// No Maggie: what SetupHW would have written to the registers, for the span renderers in maggie_softspan.c.
-	const UBYTE *softTexture;		// RGBA8888, top level
-	UWORD softTexSize;				// log2 of the texture width
-	UWORD softClamp;
-	ULONG softLightRGBA;
+	SoftState soft;
 	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
 };
 

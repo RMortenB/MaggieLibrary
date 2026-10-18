@@ -23,6 +23,7 @@ SOURCES=maggie.c \
 		maggie_setuppoly.s \
 		maggie_divsetup.c \
 		maggie_softspan.c \
+		raster/maggie_softraster.s \
 		maggie_dxt1.c \
 		maggie_stabs.c \
 		maggie_debug.c
@@ -116,6 +117,7 @@ clean:
 # explicitly - it carries the hardcoded MaggieBase offsets.
 raster/maggie_raster.o maggie_buffers.o maggie_edgewalk.o maggie_setuptri.o maggie_setuppoly.o: raster/raster_structs.i
 maggie_edgewalk.o: raster/edge_walk.inc
+raster/maggie_softraster.o: raster/raster_structs.i raster/raster_soft_run.inc
 
 v2/%.s: %.s fpu2op.awk
 	@mkdir -p $(dir $@)

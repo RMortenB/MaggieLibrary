@@ -28,6 +28,28 @@
 		FLOAT EPos_iRight		; 28 | ...Poly variants only
 		LONG EPos_Size			; 32
 
+; One software run and the per-batch software state, for raster/raster_soft_run.inc. Mirrored by SoftRun / SoftState in maggie_internal.h, pinned by _Static_assert in maggie_softspan.c.
+	STRUCTURE SRun,0
+		APTR SRun_dst
+		APTR SRun_zDst
+		ULONG SRun_u
+		ULONG SRun_v
+		LONG SRun_du
+		LONG SRun_dv
+		ULONG SRun_z
+		LONG SRun_dz
+		UWORD SRun_light
+		WORD SRun_dLight
+		LONG SRun_Size
+
+	STRUCTURE SSt,0
+		APTR SSt_texture
+		UWORD SSt_texSize
+		UWORD SSt_clamp
+		ULONG SSt_lightRGBA
+		STRUCT SSt_lightVec,8
+		LONG SSt_Size
+
 	STRUCTURE Scsr,0
 		LONG Scsr_x0
 		LONG Scsr_y0
