@@ -322,6 +322,10 @@ struct MaggieBase
 		ULONG softPixels;
 		ULONG softRows;
 
+		// Setup's per-primitive parts: the setup asm (culled primitives included) and the edge walks.
+		ULONG primSetup;
+		ULONG primEdges;
+
 		// Maggie's hardware counters: magStart is the frame-start snapshot, magDelta what the chipset did during the frame. Deltas are formed with unsigned
 		// subtraction, so a free-running counter that wraps mid-frame still reads correctly. All zero means the counters are not wired up in this core.
 		MaggiePerfRegs magStart;

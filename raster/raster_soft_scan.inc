@@ -84,6 +84,8 @@
 	load	SSt_lightVec(a1),e1		; lightC + 1 per word: R, G, B, 1
 
 .row:
+	moveq	#-1,d6
+	move.l	d6,SFr_level(a7)		; the row's first run picks the mip level
 	move.l	SFr_edge(a7),a0
 	fmove.s	EPos_xPosLeft(a0),e19
 	fmove	e19,e20
@@ -134,6 +136,7 @@
 	fadd.s	EPos_iLeft(a0),e19
 	fintrz	e19,e19
 	fmove.l	e19,d4					; light
+	and.l	#$0000ffff,d4			; the 16-bit register: the pixel loop's move.l/lsr.l relies on a clear upper word
 	fmove	e13,e19
 	fmul	e6,e19
 	fadd.s	EPos_uLeft(a0),e19
@@ -181,6 +184,7 @@
 	fadd.s	EPos_iLeft(a0),e19
 	fintrz	e19,e19
 	fmove.l	e19,d4					; light
+	and.l	#$0000ffff,d4			; the 16-bit register: the pixel loop's move.l/lsr.l relies on a clear upper word
 	fmove	e22,e19
 	fintrz	e19,e19
 	fmove.l	e19,d6
@@ -227,8 +231,8 @@
 .tail:
 	move.l	d0,SFr_tmp(a7)
 	fmove.l	SFr_tmp(a7),e19			; len
-	fmove.s	#$3f800000,e20
-	fdiv	e19,e20					; ooLen
+	lea		_SoftRecip,a4			; free until du lands in it
+	fmove.s	(a4,d0.l*4),e20			; ooLen, from the table rather than a divide
 	fmove	e5,e21
 	fmul	e19,e21
 	fadd	e21,e14
@@ -269,13 +273,15 @@
 .allDone:
 	rts
 
-	; Each run's mip level from its larger texel step: size + 7 - leading zeros, clamped to the uploaded chain (SoftMipLevel in C).
-	; Reached by bsr, so the frame sits 4 bytes further up.
+	; The row's mip level, from its first run's larger texel step: size + 7 - leading zeros, clamped to the uploaded chain
+	; (SoftMipLevel in C). Reached by bsr, so the frame sits 4 bytes further up.
 .run:
 	move.l	SFr_soft+4(a7),a6
+	move.l	SFr_level+4(a7),d6
+	bpl.s	.mipDone				; already picked for this row
 	moveq	#0,d6					; level
 	tst.w	SSt_mipMax(a6)
-	beq.s	.mipDone
+	beq.s	.mipStore
 	move.l	a4,d6
 	bpl.s	.duPos
 	neg.l	d6
@@ -298,8 +304,10 @@
 	moveq	#0,d7
 	move.w	SSt_mipMax(a6),d7
 	cmp.l	d7,d6
-	ble.s	.mipDone
+	ble.s	.mipStore
 	move.l	d7,d6
+.mipStore:
+	move.l	d6,SFr_level+4(a7)
 .mipDone:
 	moveq	#0,d5
 	move.w	SSt_texSize(a6),d5

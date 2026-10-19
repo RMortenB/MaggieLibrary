@@ -386,9 +386,21 @@ static void NormaliseClippedVertexBuffer(struct MaggieTransVertex *vtx, int nVer
 
 // Cull, screen-y span and the five attribute gradients all live in MaggieSetupTri (maggie_setuptri.s). 3 verts are always planar in intensity, so scanFunc stays scanFuncFlat.
 
+// Per-primitive split of Setup for the overlay: the setup call (culled primitives included) and the edge walks.
+#if PROFILE
+#define PROF_START(t)		ULONG t = GetClocks()
+#define PROF_ADD(field, t)	lib->profile.field += GetClocks() - (t)
+#else
+#define PROF_START(t)
+#define PROF_ADD(field, t)
+#endif
+
 static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVertex *vtx1, struct MaggieTransVertex *vtx2, MaggieBase *lib)
 {
-	if(!(lib->twoOperandFPU ? MaggieSetupTriV2 : MaggieSetupTri)(vtx0, vtx1, vtx2, lib))
+	PROF_START(setupStart);
+	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupTriV2 : MaggieSetupTri)(vtx0, vtx1, vtx2, lib);
+	PROF_ADD(primSetup, setupStart);
+	if(!accepted)
 		return;
 
 	if(lib->perPixelMapping)
@@ -396,9 +408,11 @@ static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVerte
 
 	int miny = lib->primMinY;
 
+	PROF_START(edgeStart);
 	DrawEdge(vtx0, vtx1, miny, lib);
 	DrawEdge(vtx1, vtx2, miny, lib);
 	DrawEdge(vtx2, vtx0, miny, lib);
+	PROF_ADD(primEdges, edgeStart);
 	DrawSpans(miny, lib->primMaxY, lib);
 }
 /*****************************************************************************/
@@ -410,7 +424,10 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 	if(nVerts < 3)
 		return;
 
-	if(!(lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, NULL, nVerts, lib))
+	PROF_START(setupStart);
+	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, NULL, nVerts, lib);
+	PROF_ADD(primSetup, setupStart);
+	if(!accepted)
 		return;
 
 	if(lib->perPixelMapping)
@@ -420,11 +437,13 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 
 	int miny = lib->primMinY;
 	int prev = nVerts - 1;
+	PROF_START(edgeStart);
 	for(int i = 0; i < nVerts; ++i)
 	{
 		DrawEdge(&vtx[prev], &vtx[i], miny, lib);
 		prev = i;
 	}
+	PROF_ADD(primEdges, edgeStart);
 	DrawSpans(miny, lib->primMaxY, lib);
 }
 
@@ -435,7 +454,10 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 	if(nIndx < 3)
 		return;
 
-	if(!(lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, indx, nIndx, lib))
+	PROF_START(setupStart);
+	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, indx, nIndx, lib);
+	PROF_ADD(primSetup, setupStart);
+	if(!accepted)
 		return;
 
 	if(lib->perPixelMapping)
@@ -445,11 +467,13 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 
 	int miny = lib->primMinY;
 	int prev = nIndx - 1;
+	PROF_START(edgeStart);
 	for(int i = 0; i < nIndx; ++i)
 	{
 		DrawEdge(&vtx[indx[prev]], &vtx[indx[i]], miny, lib);
 		prev = i;
 	}
+	PROF_ADD(primEdges, edgeStart);
 	DrawSpans(miny, lib->primMaxY, lib);
 }
 

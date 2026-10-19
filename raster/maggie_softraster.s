@@ -19,7 +19,10 @@ SFr_len			EQU	32
 SFr_tmp			EQU	36
 SFr_dLight		EQU	40
 SFr_soft		EQU	44
-SFr_Size		EQU	48
+SFr_level		EQU	48
+SFr_Size		EQU	52
+
+	xref	_SoftRecip			; 1 / len for the tail run, in maggie_softspan.c
 
 
 ;------------------------------------------------------------------------------

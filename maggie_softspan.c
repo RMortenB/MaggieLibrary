@@ -36,6 +36,15 @@ static inline ULONG SoftClampCoord(ULONG c, int shift, ULONG mask)
 
 /*****************************************************************************/
 
+// 1 / len for the tail run, so neither renderer divides for it; the asm reads this table too.
+const float SoftRecip[PIXEL_RUN] =
+{
+	0.0f, 1.0f / 1, 1.0f / 2, 1.0f / 3, 1.0f / 4, 1.0f / 5, 1.0f / 6, 1.0f / 7,
+	1.0f / 8, 1.0f / 9, 1.0f / 10, 1.0f / 11, 1.0f / 12, 1.0f / 13, 1.0f / 14, 1.0f / 15,
+};
+
+/*****************************************************************************/
+
 // The run's mip level: floor(log2(texels per pixel)) of its larger step, as raster/raster_soft_scan.inc computes it. u and v are
 // normalised (a repeat is 2^24), so a step of s is s * 2^size / 2^24 texels, whose log2 is size + 7 - leading zeros of s.
 static inline int SoftMipLevel(const SoftRun *r, MaggieBase *lib)
@@ -59,9 +68,12 @@ static inline int SoftMipLevel(const SoftRun *r, MaggieBase *lib)
 /*****************************************************************************/
 
 // doZ: 0 no depth, 1 test and write, 2 test only (MAG_DRAWMODE_DEPTH_MASK). Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
-static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, const int bpp32, const int doZ)
+static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, int *rowLevel, const int bpp32, const int doZ)
 {
-	int level = SoftMipLevel(r, lib);
+	// The row's first run picks the mip level for the whole row.
+	if(*rowLevel < 0)
+		*rowLevel = SoftMipLevel(r, lib);
+	int level = *rowLevel;
 	const UBYTE *tex = lib->soft.mip[level];
 	int size = lib->soft.texSize - level;
 	int shift = 24 - size;
@@ -161,6 +173,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 	for(int y = 0; y < yLen; ++y, ++edge, pixels += xres * bpp, zBuffer += xres)
 	{
+		int rowLevel = -1;
 		int xStart = (int)edge->xPosLeft;
 		int xEnd = (int)edge->xPosRight;
 
@@ -186,7 +199,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 			r.v = (ULONG)(LONG)(edge->vLeft + preStep * grad->vowDDA);
 			if(doZ)
 				r.z = SoftRegZ(edge->zLeft + preStep * grad->zDDA);
-			SoftPixels(&r, len, lib, bpp32, doZ);
+			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ);
 			continue;
 		}
 
@@ -226,13 +239,13 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 			r.dv = (LONG)((v1 - v0) * (1.0f / PIXEL_RUN));
 			u0 = u1;
 			v0 = v1;
-			SoftPixels(&r, PIXEL_RUN, lib, bpp32, doZ);
+			SoftPixels(&r, PIXEL_RUN, lib, &rowLevel, bpp32, doZ);
 			len -= PIXEL_RUN;
 		}
 
 		if(len)
 		{
-			float ooLen = 1.0f / len;
+			float ooLen = SoftRecip[len];
 
 			wPos += wDDA * len;
 			uPos += uDDA * len;
@@ -240,7 +253,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 			r.du = (LONG)((uPos / wPos - u0) * ooLen);
 			r.dv = (LONG)((vPos / wPos - v0) * ooLen);
-			SoftPixels(&r, len, lib, bpp32, doZ);
+			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ);
 		}
 	}
 }

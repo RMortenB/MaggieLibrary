@@ -12,7 +12,8 @@
 	or.l	d7,d6
 	move.l	(a6,d6.l*4),d6			; texel, $RRGGBBAA
 
-	; The texel load's shadow: the depth compare, or without depth the light.
+	; The texel load's shadow: the depth compare, or without depth the light. move.l + lsr.l fuse on the V2;
+	; d4's upper word is kept clear by the row walk, so this is (light >> 8) + 1 on the 16-bit light.
 	ifne	.doZ
 	move.l	d3,d7
 	swap	d7
@@ -21,38 +22,36 @@
 	tst.b	d6
 	beq.s	.skip					; alpha 0: no colour, no depth
 	ifeq	.doZ-1
-	move.w	d7,(a2)					; .doZ 2 is MAG_DRAWMODE_DEPTH_MASK: test only
+	move.w	d7,(a2)+
+	else
+	addq.l	#2,a2					; .doZ 2 is MAG_DRAWMODE_DEPTH_MASK: test only
 	endc
-	move.w	d4,d7
-	lsr.w	#8,d7
+	move.l	d4,d7
+	lsr.l	#8,d7
 	addq.w	#1,d7					; l = (light >> 8) + 1
 	else
-	move.w	d4,d7
-	lsr.w	#8,d7
+	move.l	d4,d7
+	lsr.l	#8,d7
 	addq.w	#1,d7					; l = (light >> 8) + 1
 	tst.b	d6
 	beq.s	.skip					; alpha 0: no colour
 	endc
 
-	; One integer op beside each AMMX op: AMMX runs in pipe 1 only.
+	; An independent integer op beside each AMMX op runs in pipe 2 for free (measured on both cores).
 	vperm	#$0C0D0E0F,e0,d6,e3		; texel bytes to words
 	add.w	a0,d4					; light for the next pixel
 	vperm	#$67676767,d7,d7,e2		; l in all four words
-	addq.l	#.bpp,a1
-	pmul88	e2,e3,e3				; (t * l) >> 8
-	ifne	.doZ
-	addq.l	#2,a2
-	endc
-	pmul88	e1,e3,e3				; * (lightC + 1) >> 8
 	ifne	.doZ
 	add.l	a3,d3
 	endc
+	pmul88	e2,e3,e3				; (t * l) >> 8
+	pmul88	e1,e3,e3				; * (lightC + 1) >> 8
 	vperm	#$000009BD,e0,e3,d7		; $00RRGGBB in the low long
 	ifeq	.bpp-4
-	move.l	d7,-4(a1)
+	move.l	d7,(a1)+
 	else
 	pack3216	d7,d7,d7			; RGB565 in the low word
-	move.w	d7,-2(a1)
+	move.w	d7,(a1)+
 	endc
 	subq.l	#1,d0
 	bne.s	.pixel

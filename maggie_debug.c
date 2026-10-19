@@ -94,7 +94,8 @@ void TextOut16(const char *textBuffer, MaggieBase *lib)
 	int org_xpos = xpos;
 	UWORD *screen = (UWORD *)lib->screen;
 
-	for(int i = 0; textBuffer[i]; ++i)
+	// Truncate at the right edge but still end the line: returning there left xpos past the edge and every later line on this row.
+	for(int i = 0; textBuffer[i] && xpos < (lib->xres / 8); ++i)
 	{
 		switch(textBuffer[i])
 		{
@@ -128,9 +129,6 @@ void TextOut16(const char *textBuffer, MaggieBase *lib)
 				xpos++;
 			} break;
 		}
-		if(xpos >= (lib->xres / 8))
-			return;
-
 	}
 	xpos = org_xpos;
 	ypos++;
@@ -141,7 +139,8 @@ void TextOut32(const char *textBuffer, MaggieBase *lib)
 	int org_xpos = xpos;
 	ULONG *screen = lib->screen;
 
-	for(int i = 0; textBuffer[i]; ++i)
+	// Truncate at the right edge but still end the line: returning there left xpos past the edge and every later line on this row.
+	for(int i = 0; textBuffer[i] && xpos < (lib->xres / 8); ++i)
 	{
 		switch(textBuffer[i])
 		{
@@ -175,9 +174,6 @@ void TextOut32(const char *textBuffer, MaggieBase *lib)
 				xpos++;
 			} break;
 		}
-		if(xpos >= (lib->xres / 8))
-			return;
-
 	}
 	xpos = org_xpos;
 	ypos++;

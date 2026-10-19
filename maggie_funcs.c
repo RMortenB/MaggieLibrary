@@ -556,11 +556,15 @@ void magEndScene(REG(a6, MaggieBase *lib))
 		if(!lib->hasMaggie && lib->profile.softPixels)
 		{
 			ULONG screenPixels = (ULONG)lib->xres * lib->yres;
-			TextOut(lib, "SoftPix: %d, overdraw x100 %d", lib->profile.softPixels, screenPixels ? lib->profile.softPixels * 100 / screenPixels : 0);
-			TextOut(lib, "SoftRow: %d, pix/row %d", lib->profile.softRows, lib->profile.softPixels / lib->profile.softRows);
-			TextOut(lib, "Spans/pix: %d clk", spans / lib->profile.softPixels);
+			// Each %d pads to 8, so these stay inside 40 columns (320 pixels).
+			TextOut(lib, "Pixels:%d ovd%%:%d", lib->profile.softPixels, screenPixels ? lib->profile.softPixels * 100 / screenPixels : 0);
+			TextOut(lib, "Rows  :%d pix/r:%d", lib->profile.softRows, lib->profile.softPixels / lib->profile.softRows);
+			TextOut(lib, "SpanClk/pix:%d", spans / lib->profile.softPixels);
 			if(lib->profile.prims)
-				TextOut(lib, "Prims  : %d, rows/prim %d", lib->profile.prims, lib->profile.softRows / lib->profile.prims);
+			{
+				TextOut(lib, "Prims :%d rows/p:%d", lib->profile.prims, lib->profile.softRows / lib->profile.prims);
+				TextOut(lib, "SetupA:%d edges:%d", lib->profile.primSetup / lib->profile.prims, lib->profile.primEdges / lib->profile.prims);
+			}
 		}
 
 		TextOut(lib, "Clear  : %d - %d%%", lib->profile.clear, lib->profile.clear * 100 / lib->profile.frame);
