@@ -465,6 +465,8 @@ void magUploadIndexBuffer(REG(d0, UWORD iBuffer), REG(a0, UWORD *indx), REG(d1, 
 	if(!mem)
 		return;
 
+	if(startIndx >= mem[0])
+		return;
 	if(startIndx + nIndx > mem[0])
 	{
 		nIndx = mem[0] - startIndx;
@@ -473,7 +475,7 @@ void magUploadIndexBuffer(REG(d0, UWORD iBuffer), REG(a0, UWORD *indx), REG(d1, 
 	UWORD *dst = (UWORD *)&mem[2];
 	for(int i = 0; i < nIndx; ++i)
 	{
-		dst[i] = indx[startIndx + i];
+		dst[startIndx + i] = indx[i];
 	}
 }
 

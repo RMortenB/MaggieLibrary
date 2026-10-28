@@ -158,13 +158,17 @@ static void SetupHW(MaggieBase *lib)
 
 /*****************************************************************************/
 
-// A batch with no bound texture rasterizes nothing, so reject it before transforming/lighting/clipping anything.
+// A batch with no bound texture, or a missing vertex or index buffer it reads, draws nothing, so reject it before transforming/lighting/clipping anything.
 
-static int CanDraw(MaggieBase *lib)
+static int CanDraw(MaggieBase *lib, int needVB, int needIB)
 {
-	if(lib->txtrIndex == 0xffff)
+	if(lib->txtrIndex == 0xffff || !lib->textures[lib->txtrIndex])
 		return 0;
-	return lib->textures[lib->txtrIndex] != NULL;
+	if(needVB && ((ULONG)lib->vBuffer >= MAX_VERTEX_BUFFERS || !lib->vertexBuffers[lib->vBuffer]))
+		return 0;
+	if(needIB && ((ULONG)lib->iBuffer >= MAX_INDEX_BUFFERS || !lib->indexBuffers[lib->iBuffer]))
+		return 0;
+	return 1;
 }
 
 /*****************************************************************************/
@@ -686,7 +690,7 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	if(!CanDraw(lib))
+	if(!CanDraw(lib, 1, 0))
 		return;
 
 	lib->sourceIsPoly = 0;
@@ -772,7 +776,7 @@ static void DrawSpan(float leftPos, float rightPos, float leftWW, float leftUU, 
 
 void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(d2, UWORD startIndx), REG(d3, UWORD nIndx), REG(a6, MaggieBase *lib))
 {
-	if(!CanDraw(lib))
+	if(!CanDraw(lib, 1, 1))
 		return;
 
 	lib->sourceIsPoly = 0;
@@ -891,7 +895,7 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 
 void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(d2, UWORD startIndx), REG(d3, UWORD nIndx), REG(a6, MaggieBase *lib))
 {
-	if(!CanDraw(lib))
+	if(!CanDraw(lib, 1, 1))
 		return;
 
 	lib->sourceIsPoly = 1;
@@ -1057,7 +1061,7 @@ static void ExpandSpriteBuffer(struct MaggieTransVertex *dest, struct MaggieSpri
 
 void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, float spriteSize), REG(a6, MaggieBase *lib))
 {
-	if(!CanDraw(lib))
+	if(!CanDraw(lib, 1, 0))
 		return;
 
 #if PROFILE
@@ -1119,7 +1123,7 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 
 void magDrawSpritesUP(REG(a0, struct MaggieSpriteVertex *vtx), REG(d0, UWORD nSprites), REG(fp0, float spriteSize), REG(a6, MaggieBase *lib))
 {
-	if(!CanDraw(lib))
+	if(!CanDraw(lib, 0, 0))
 		return;
 
 #if PROFILE

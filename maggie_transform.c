@@ -143,7 +143,8 @@ void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct M
 	for(UWORD i = 0; i < nVerts; ++i)
 	{
 		vec3_tform(&dstVtx[i].pos, &lib->modelView, &vtx[i].pos, 1.0f);
-		dstVtx[i].colour = vtx[i].colour;
+		UWORD gray = RGBToGrayScale(vtx[i].colour);
+		dstVtx[i].colour = gray | (gray << 8);
 	}
 #if PROFILE
 	lib->profile.trans += GetClocks() - transStart;
