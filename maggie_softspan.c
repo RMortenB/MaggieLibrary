@@ -11,6 +11,7 @@ _Static_assert(__builtin_offsetof(SoftState, texSize) == 4, "SSt_texSize is stal
 _Static_assert(__builtin_offsetof(SoftState, lightVec) == 12, "SSt_lightVec is stale");
 _Static_assert(__builtin_offsetof(SoftState, mipMax) == 20, "SSt_mipMax is stale");
 _Static_assert(__builtin_offsetof(SoftState, mip) == 24, "SSt_mip is stale");
+_Static_assert(__builtin_offsetof(SoftState, flatVec) == 48, "SSt_flatVec is stale");
 #endif
 
 /*****************************************************************************/
@@ -68,7 +69,7 @@ static inline int SoftMipLevel(const SoftRun *r, MaggieBase *lib)
 /*****************************************************************************/
 
 // doZ: 0 no depth, 1 test and write, 2 test only (MAG_DRAWMODE_DEPTH_MASK). Point sample, 1-bit alpha skip, depth test, intensity x lightRGBA modulate, store. Advances r exactly as the chipset advances its registers.
-static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, int *rowLevel, const int bpp32, const int doZ)
+static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len, MaggieBase *lib, int *rowLevel, const int bpp32, const int doZ, const int constLight)
 {
 	// The row's first run picks the mip level for the whole row.
 	if(*rowLevel < 0)
@@ -113,10 +114,21 @@ static inline __attribute__((always_inline)) void SoftPixels(SoftRun *r, int len
 
 		if(draw)
 		{
-			ULONG l = (r->light >> 8) + 1;
-			ULONG cr = (((texel[0] * l) >> 8) * lightR) >> 8;
-			ULONG cg = (((texel[1] * l) >> 8) * lightG) >> 8;
-			ULONG cb = (((texel[2] * l) >> 8) * lightB) >> 8;
+			ULONG cr, cg, cb;
+			if(constLight)
+			{
+				// A flat-lit primitive: intensity and colour combined once into flatVec, one multiply per channel.
+				cr = (texel[0] * lib->soft.flatVec[0]) >> 8;
+				cg = (texel[1] * lib->soft.flatVec[1]) >> 8;
+				cb = (texel[2] * lib->soft.flatVec[2]) >> 8;
+			}
+			else
+			{
+				ULONG l = (r->light >> 8) + 1;
+				cr = (((texel[0] * l) >> 8) * lightR) >> 8;
+				cg = (((texel[1] * l) >> 8) * lightG) >> 8;
+				cb = (((texel[2] * l) >> 8) * lightB) >> 8;
+			}
 
 			if(bpp32)
 				*(ULONG *)r->dst = (cr << 16) | (cg << 8) | cb;
@@ -156,11 +168,12 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 	int scissorX1 = lib->scissor.x1;
 	SoftRun r;
 
+	// poly: 0 the gradient's intensity, 1 interpolated per row (polygons), 2 constant (flat-lit: the edge table holds no intensity).
 	// Affine hoists its deltas; the polygon path takes intensity's from the middle scanline.
 	float affineIDDA = grad->iDDA;
 	if(!persp)
 	{
-		if(poly)
+		if(poly == 1)
 		{
 			const magEdgePos *mid = &edge[yLen >> 1];
 			affineIDDA = (mid->iRight - mid->iLeft) * (1.0f / (mid->xPosRight - mid->xPosLeft));
@@ -194,17 +207,18 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 		if(!persp)
 		{
-			r.light = (UWORD)(LONG)(edge->iLeft + preStep * affineIDDA);
+			if(poly != 2)
+				r.light = (UWORD)(LONG)(edge->iLeft + preStep * affineIDDA);
 			r.u = (ULONG)(LONG)(edge->uLeft + preStep * grad->uowDDA);
 			r.v = (ULONG)(LONG)(edge->vLeft + preStep * grad->vowDDA);
 			if(doZ)
 				r.z = SoftRegZ(edge->zLeft + preStep * grad->zDDA);
-			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ);
+			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ, poly == 2);
 			continue;
 		}
 
 		float iDDA = grad->iDDA;
-		if(poly)
+		if(poly == 1)
 			iDDA = (edge->iRight - edge->iLeft) * (1.0f / (edge->xPosRight - edge->xPosLeft));
 
 		float wDDA = grad->oowDDA;
@@ -216,8 +230,11 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 		float u0 = uPos / wPos;
 		float v0 = vPos / wPos;
 
-		r.light = (UWORD)(LONG)(edge->iLeft + preStep * iDDA);
-		r.dLight = (WORD)(LONG)iDDA;
+		if(poly != 2)
+		{
+			r.light = (UWORD)(LONG)(edge->iLeft + preStep * iDDA);
+			r.dLight = (WORD)(LONG)iDDA;
+		}
 		if(doZ)
 		{
 			r.z = SoftRegZ(edge->zLeft + preStep * grad->zDDA);
@@ -239,7 +256,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 			r.dv = (LONG)((v1 - v0) * (1.0f / PIXEL_RUN));
 			u0 = u1;
 			v0 = v1;
-			SoftPixels(&r, PIXEL_RUN, lib, &rowLevel, bpp32, doZ);
+			SoftPixels(&r, PIXEL_RUN, lib, &rowLevel, bpp32, doZ, poly == 2);
 			len -= PIXEL_RUN;
 		}
 
@@ -253,7 +270,7 @@ static inline __attribute__((always_inline)) void SoftScanlines(int ymin, int ym
 
 			r.du = (LONG)((uPos / wPos - u0) * ooLen);
 			r.dv = (LONG)((vPos / wPos - v0) * ooLen);
-			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ);
+			SoftPixels(&r, len, lib, &rowLevel, bpp32, doZ, poly == 2);
 		}
 	}
 }
@@ -333,6 +350,20 @@ SOFT_SCAN(SoftScan16ZAffinePoly,   0, 0, 1, 1)
 SOFT_SCAN(SoftScan16ZMAffine,      0, 0, 2, 0)
 SOFT_SCAN(SoftScan16ZMAffinePoly,  0, 0, 2, 1)
 
+// Flat-lit primitives: no intensity anywhere, colour from flatVec.
+SOFT_SCAN(SoftScan32Const,         1, 1, 0, 2)
+SOFT_SCAN(SoftScan32AffineConst,   0, 1, 0, 2)
+SOFT_SCAN(SoftScan32ZConst,        1, 1, 1, 2)
+SOFT_SCAN(SoftScan32ZAffineConst,  0, 1, 1, 2)
+SOFT_SCAN(SoftScan32ZMConst,       1, 1, 2, 2)
+SOFT_SCAN(SoftScan32ZMAffineConst, 0, 1, 2, 2)
+SOFT_SCAN(SoftScan16Const,         1, 0, 0, 2)
+SOFT_SCAN(SoftScan16AffineConst,   0, 0, 0, 2)
+SOFT_SCAN(SoftScan16ZConst,        1, 0, 1, 2)
+SOFT_SCAN(SoftScan16ZAffineConst,  0, 0, 1, 2)
+SOFT_SCAN(SoftScan16ZMConst,       1, 0, 2, 2)
+SOFT_SCAN(SoftScan16ZMAffineConst, 0, 0, 2, 2)
+
 // Indexed by mapping (perspective, affine), depth (none, test and write, test only: MAG_DRAWMODE_DEPTH_MASK) and 16/32-bit; each entry is the flat and poly pair.
 static const magScanFunc softScanFuncs[2][3][2][2] =
 {
@@ -348,6 +379,13 @@ static const magScanFunc softScanFuncs[2][3][2][2] =
 	},
 };
 
+// The flat-lit variants, indexed as above.
+static const magScanFunc softScanFuncsConst[2][3][2] =
+{
+	{ { SoftScan16Const,       SoftScan32Const },       { SoftScan16ZConst,       SoftScan32ZConst },       { SoftScan16ZMConst,       SoftScan32ZMConst } },
+	{ { SoftScan16AffineConst, SoftScan32AffineConst }, { SoftScan16ZAffineConst, SoftScan32ZAffineConst }, { SoftScan16ZMAffineConst, SoftScan32ZMAffineConst } },
+};
+
 /*****************************************************************************/
 
 // The per-pixel mapping has no divide core to run on, so it takes the perspective entries and divides every PIXEL_RUN pixels.
@@ -360,4 +398,5 @@ void SelectSoftScanFunctions(MaggieBase *lib)
 
 	lib->scanFuncFlat = softScanFuncs[affine][depth][bpp32][0];
 	lib->scanFuncPoly = softScanFuncs[affine][depth][bpp32][1];
+	lib->scanFuncConst = softScanFuncsConst[affine][depth][bpp32];
 }

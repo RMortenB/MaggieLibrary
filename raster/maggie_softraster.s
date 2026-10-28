@@ -24,7 +24,6 @@ SFr_Size		EQU	52
 
 	xref	_SoftRecip			; 1 / len for the tail run, in maggie_softspan.c
 
-
 ;------------------------------------------------------------------------------
 
 _SoftScan32Asm:
@@ -32,6 +31,7 @@ _SoftScan32Asm:
 .doZ = 0
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32Asm
 
@@ -42,8 +42,20 @@ _SoftScan32PolyAsm:
 .doZ = 0
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32PolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ConstAsm:
+.bpp = 4
+.doZ = 0
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -52,6 +64,7 @@ _SoftScan32ZAsm:
 .doZ = 1
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZAsm
 
@@ -62,8 +75,20 @@ _SoftScan32ZPolyAsm:
 .doZ = 1
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZConstAsm:
+.bpp = 4
+.doZ = 1
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -72,6 +97,7 @@ _SoftScan32ZMAsm:
 .doZ = 2
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZMAsm
 
@@ -82,8 +108,20 @@ _SoftScan32ZMPolyAsm:
 .doZ = 2
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZMPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZMConstAsm:
+.bpp = 4
+.doZ = 2
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -92,6 +130,7 @@ _SoftScan16Asm:
 .doZ = 0
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16Asm
 
@@ -102,8 +141,20 @@ _SoftScan16PolyAsm:
 .doZ = 0
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16PolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ConstAsm:
+.bpp = 2
+.doZ = 0
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -112,6 +163,7 @@ _SoftScan16ZAsm:
 .doZ = 1
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZAsm
 
@@ -122,8 +174,20 @@ _SoftScan16ZPolyAsm:
 .doZ = 1
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZConstAsm:
+.bpp = 2
+.doZ = 1
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -132,6 +196,7 @@ _SoftScan16ZMAsm:
 .doZ = 2
 .persp = 1
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZMAsm
 
@@ -142,8 +207,20 @@ _SoftScan16ZMPolyAsm:
 .doZ = 2
 .persp = 1
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZMPolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZMConstAsm:
+.bpp = 2
+.doZ = 2
+.persp = 1
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -152,6 +229,7 @@ _SoftScan32AffineAsm:
 .doZ = 0
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32AffineAsm
 
@@ -162,8 +240,20 @@ _SoftScan32AffinePolyAsm:
 .doZ = 0
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32AffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32AffineConstAsm:
+.bpp = 4
+.doZ = 0
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32AffineConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -172,6 +262,7 @@ _SoftScan32ZAffineAsm:
 .doZ = 1
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZAffineAsm
 
@@ -182,8 +273,20 @@ _SoftScan32ZAffinePolyAsm:
 .doZ = 1
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZAffineConstAsm:
+.bpp = 4
+.doZ = 1
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZAffineConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -192,6 +295,7 @@ _SoftScan32ZMAffineAsm:
 .doZ = 2
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZMAffineAsm
 
@@ -202,8 +306,20 @@ _SoftScan32ZMAffinePolyAsm:
 .doZ = 2
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan32ZMAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan32ZMAffineConstAsm:
+.bpp = 4
+.doZ = 2
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan32ZMAffineConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -212,6 +328,7 @@ _SoftScan16AffineAsm:
 .doZ = 0
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16AffineAsm
 
@@ -222,8 +339,20 @@ _SoftScan16AffinePolyAsm:
 .doZ = 0
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16AffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16AffineConstAsm:
+.bpp = 2
+.doZ = 0
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16AffineConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -232,6 +361,7 @@ _SoftScan16ZAffineAsm:
 .doZ = 1
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZAffineAsm
 
@@ -242,8 +372,20 @@ _SoftScan16ZAffinePolyAsm:
 .doZ = 1
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZAffineConstAsm:
+.bpp = 2
+.doZ = 1
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZAffineConstAsm
 
 ;------------------------------------------------------------------------------
 
@@ -252,6 +394,7 @@ _SoftScan16ZMAffineAsm:
 .doZ = 2
 .persp = 0
 .poly = 0
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZMAffineAsm
 
@@ -262,5 +405,17 @@ _SoftScan16ZMAffinePolyAsm:
 .doZ = 2
 .persp = 0
 .poly = 1
+.constLight = 0
 	include "raster/raster_soft_scan.inc"
 	public _SoftScan16ZMAffinePolyAsm
+
+;------------------------------------------------------------------------------
+
+_SoftScan16ZMAffineConstAsm:
+.bpp = 2
+.doZ = 2
+.persp = 0
+.poly = 0
+.constLight = 1
+	include "raster/raster_soft_scan.inc"
+	public _SoftScan16ZMAffineConstAsm

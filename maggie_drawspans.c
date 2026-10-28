@@ -189,6 +189,8 @@ void SelectScanFunctions(MaggieBase *lib)
 	}
 
 	lib->scanFunc = lib->scanFuncFlat;
+	if(lib->hasMaggie)
+		lib->scanFuncConst = lib->scanFuncFlat;
 
 	// Only magDrawIndexedPolygons can produce non-planar intensity; collapsing the two pointers here saves the source test per primitive.
 	if(!lib->sourceIsPoly)

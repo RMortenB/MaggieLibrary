@@ -73,3 +73,47 @@ _DrawEdgeRight:
 	public _DrawEdgeRight
 
 ;------------------------------------------------------------------------------
+
+;------------------------------------------------------------------------------
+; Left column without intensity, for flat-lit primitives on the software path: x u v z oow
+
+_DrawEdgeLeftNWZ:
+.rightSide = 0
+.doI = 0
+.doZ = 1
+.doOow = 1
+	include "raster/edge_walk.inc"
+	public _DrawEdgeLeftNWZ
+
+;------------------------------------------------------------------------------
+; Left column without intensity, for flat-lit primitives on the software path: x u v oow
+
+_DrawEdgeLeftNW:
+.rightSide = 0
+.doI = 0
+.doZ = 0
+.doOow = 1
+	include "raster/edge_walk.inc"
+	public _DrawEdgeLeftNW
+
+;------------------------------------------------------------------------------
+; Left column without intensity, for flat-lit primitives on the software path: x u v z
+
+_DrawEdgeLeftNZ:
+.rightSide = 0
+.doI = 0
+.doZ = 1
+.doOow = 0
+	include "raster/edge_walk.inc"
+	public _DrawEdgeLeftNZ
+
+;------------------------------------------------------------------------------
+; Left column without intensity, for flat-lit primitives on the software path: x u v
+
+_DrawEdgeLeftN:
+.rightSide = 0
+.doI = 0
+.doZ = 0
+.doOow = 0
+	include "raster/edge_walk.inc"
+	public _DrawEdgeLeftN

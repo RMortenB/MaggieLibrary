@@ -38,6 +38,7 @@
 		UWORD SSt_mipMax
 		UWORD SSt_mipSize
 		STRUCT SSt_mip,24
+		STRUCT SSt_flatVec,8
 		LONG SSt_Size
 
 	STRUCTURE Scsr,0

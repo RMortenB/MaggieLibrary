@@ -208,18 +208,47 @@ static void BeginDrawBatch(MaggieBase *lib)
 	else
 		right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
 
+	// The software path's flat-lit primitives walk no intensity on either side; the chipset interpolates it for free, so Maggie keeps one pair.
+	magDrawLineFunc leftFlat = left;
+	magDrawLineFunc rightFlat = right;
+	if(!lib->hasMaggie)
+	{
+		if(lib->twoOperandFPU)
+		{
+			if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+				leftFlat = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftNZV2 : DrawEdgeLeftNV2;
+			else
+				leftFlat = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftNWZV2 : DrawEdgeLeftNWV2;
+			rightFlat = DrawEdgeRightV2;
+		}
+		else
+		{
+			if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+				leftFlat = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftNZ : DrawEdgeLeftN;
+			else
+				leftFlat = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftNWZ : DrawEdgeLeftNW;
+			rightFlat = DrawEdgeRight;
+		}
+	}
+
 	if(mode & MAG_DRAWMODE_CULL_CCW)
 	{
-		lib->edgeFuncDown = right;
-		lib->edgeFuncUp = left;
+		lib->edgeFuncDownLit = right;
+		lib->edgeFuncUpLit = left;
+		lib->edgeFuncDownFlat = rightFlat;
+		lib->edgeFuncUpFlat = leftFlat;
 		lib->cullSign = -1.0f;
 	}
 	else
 	{
-		lib->edgeFuncDown = left;
-		lib->edgeFuncUp = right;
+		lib->edgeFuncDownLit = left;
+		lib->edgeFuncUpLit = right;
+		lib->edgeFuncDownFlat = leftFlat;
+		lib->edgeFuncUpFlat = rightFlat;
 		lib->cullSign = 1.0f;
 	}
+	lib->edgeFuncDown = lib->edgeFuncDownLit;
+	lib->edgeFuncUp = lib->edgeFuncUpLit;
 
 	SelectScanFunctions(lib);
 }
@@ -413,6 +442,31 @@ static void NormaliseClippedVertexBuffer(struct MaggieTransVertex *vtx, int nVer
 
 // Cull, screen-y span and the five attribute gradients all live in MaggieSetupTri (maggie_setuptri.s). 3 verts are always planar in intensity, so scanFunc stays scanFuncFlat.
 
+// Software path only: a primitive whose vertices share one intensity takes the walkers without intensity and the …Const
+// spans, with intensity and the light colour folded once into flatVec. Otherwise the batch's lit pair and span renderer.
+static inline void SelectLighting(int flat, ULONG intensity, magScanFunc lit, MaggieBase *lib)
+{
+	if(flat && !lib->hasMaggie)
+	{
+		ULONG l = ((UWORD)intensity >> 8) + 1;
+		lib->soft.flatVec[0] = (l * lib->soft.lightVec[0]) >> 8;
+		lib->soft.flatVec[1] = (l * lib->soft.lightVec[1]) >> 8;
+		lib->soft.flatVec[2] = (l * lib->soft.lightVec[2]) >> 8;
+		lib->soft.flatVec[3] = 0;
+		lib->edgeFuncDown = lib->edgeFuncDownFlat;
+		lib->edgeFuncUp = lib->edgeFuncUpFlat;
+		lib->scanFunc = lib->scanFuncConst;
+	}
+	else
+	{
+		lib->edgeFuncDown = lib->edgeFuncDownLit;
+		lib->edgeFuncUp = lib->edgeFuncUpLit;
+		lib->scanFunc = lit;
+	}
+}
+
+/*****************************************************************************/
+
 // Per-primitive split of Setup for the overlay: the setup call (culled primitives included) and the edge walks.
 #if PROFILE
 #define PROF_START(t)		ULONG t = GetClocks()
@@ -432,6 +486,8 @@ static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVerte
 
 	if(lib->perPixelMapping)
 		MaggieSetupDivideTri(vtx0, vtx1, vtx2, lib);
+
+	SelectLighting(vtx0->colour == vtx1->colour && vtx1->colour == vtx2->colour, vtx0->colour, lib->scanFuncFlat, lib);
 
 	int miny = lib->primMinY;
 
@@ -460,7 +516,10 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 	if(lib->perPixelMapping)
 		MaggieSetupDividePoly(vtx, NULL, nVerts, lib);
 
-	lib->scanFunc = (nVerts > 3) ? lib->scanFuncPoly : lib->scanFuncFlat;
+	int flat = 1;
+	for(int i = 1; i < nVerts; ++i)
+		flat &= (vtx[i].colour == vtx[0].colour);
+	SelectLighting(flat, vtx[0].colour, (nVerts > 3) ? lib->scanFuncPoly : lib->scanFuncFlat, lib);
 
 	int miny = lib->primMinY;
 	int prev = nVerts - 1;
@@ -490,7 +549,11 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 	if(lib->perPixelMapping)
 		MaggieSetupDividePoly(vtx, indx, nIndx, lib);
 
-	lib->scanFunc = (nIndx > 3) ? lib->scanFuncPoly : lib->scanFuncFlat;
+	int flat = 1;
+	ULONG first = vtx[indx[0]].colour;
+	for(int i = 1; i < nIndx; ++i)
+		flat &= (vtx[indx[i]].colour == first);
+	SelectLighting(flat, first, (nIndx > 3) ? lib->scanFuncPoly : lib->scanFuncFlat, lib);
 
 	int miny = lib->primMinY;
 	int prev = nIndx - 1;

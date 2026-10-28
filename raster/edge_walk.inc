@@ -11,7 +11,7 @@
 ; The includer sets which columns to emit:
 ;
 ;	.rightSide	0 = left column, 1 = right column
-;	.doI		emit intensity (always set for a left column; for a right column only when the source can need iRight)
+;	.doI		emit intensity (left columns clear it for flat-lit primitives; right columns set it only when the source can need iRight)
 ;	.doZ		emit z	 (MAG_DRAWMODE_DEPTHBUFFER only, left column)
 ;	.doOow		emit 1/w (perspective only, left column)
 ;
@@ -133,8 +133,10 @@
 	fmove.s	e12,.offX(a0)			; xPosLeft (0) / xPosRight (4)
 	fadd	e0,e12
 	ifeq	.rightSide
+	ifne	.doI
 	fmove.s	e13,EPos_iLeft(a0)		; 8
 	fadd	e1,e13
+	endc
 	fmove.s	e14,EPos_uLeft(a0)		; 12
 	fadd	e2,e14
 	fmove.s	e15,EPos_vLeft(a0)		; 16

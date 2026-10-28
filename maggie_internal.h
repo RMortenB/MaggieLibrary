@@ -161,6 +161,7 @@ typedef struct
 	UWORD mipMax;					// levels below the top that a run may pick, 0 without MAG_DRAWMODE_MIPMAP
 	UWORD mipSize;					// the texSize mip[] was built for, so SetupSoft can tell when to rebuild it
 	const UBYTE *mip[6];			// each level's texels, mip[0] being the top
+	UWORD flatVec[4];				// a flat-lit primitive's ((intensity >> 8) + 1) * (lightC + 1) >> 8 per channel: the one pmul88 of the …Const spans
 } SoftState;
 
 /*****************************************************************************/
@@ -366,6 +367,9 @@ struct MaggieBase
 
 	// No Maggie: what SetupHW would have written to the registers, for the span renderers in maggie_softspan.c.
 	SoftState soft;
+	magScanFunc scanFuncConst;		// flat-lit primitives: no intensity in the edge walk, the row setup or the pixel loop (the software path only)
+	magDrawLineFunc edgeFuncDownLit, edgeFuncUpLit;		// the batch's walker pair, and the one without intensity, swapped into edgeFuncDown/Up per primitive
+	magDrawLineFunc edgeFuncDownFlat, edgeFuncUpFlat;
 	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
 };
 
@@ -744,11 +748,21 @@ EDGE_WALKER(DrawEdgeLeft);
 EDGE_WALKER(DrawEdgeRightI);
 EDGE_WALKER(DrawEdgeRight);
 
+// Left columns without intensity, for flat-lit primitives on the software path.
+EDGE_WALKER(DrawEdgeLeftNWZ);
+EDGE_WALKER(DrawEdgeLeftNW);
+EDGE_WALKER(DrawEdgeLeftNZ);
+EDGE_WALKER(DrawEdgeLeftN);
+
 EDGE_WALKER(DrawEdgeLeftWZV2);
 EDGE_WALKER(DrawEdgeLeftWV2);
 EDGE_WALKER(DrawEdgeLeftZV2);
 EDGE_WALKER(DrawEdgeLeftV2);
 EDGE_WALKER(DrawEdgeRightIV2);
 EDGE_WALKER(DrawEdgeRightV2);
+EDGE_WALKER(DrawEdgeLeftNWZV2);
+EDGE_WALKER(DrawEdgeLeftNWV2);
+EDGE_WALKER(DrawEdgeLeftNZV2);
+EDGE_WALKER(DrawEdgeLeftNV2);
 
 #endif // MAGGIE_INTERNAL_H_INCLUDED

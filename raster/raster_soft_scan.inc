@@ -1,4 +1,5 @@
-; A software span renderer: SoftScanlines in maggie_softspan.c in asm, in the same arithmetic order. The includer sets .bpp (2 or 4), .doZ (0 none, 1 test and write, 2 test only), .persp and .poly.
+; A software span renderer: SoftScanlines in maggie_softspan.c in asm, in the same arithmetic order. The includer sets .bpp (2 or 4), .doZ (0 none, 1 test and write, 2 test only), .persp,
+; .poly and .constLight (a flat-lit primitive: the edge table holds no intensity, the colour is SoftState.flatVec).
 ; void SoftScanXX(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"), const SoftState *s __asm("a1"))
 ; Two-operand FPU forms only, so it runs on V2 cores; float state in e4-e22, e0-e3 belong to the run loop, e23 is left alone.
 ; Integers reach the FPU through SFr_tmp: an integer data register as FPU source does nothing on the V2.
@@ -73,15 +74,21 @@
 	fintrz	e19,e19
 	fmove.l	e19,d6
 	move.l	d6,a5					; dv
+	ifeq	.constLight
 	fmove	e9,e19
 	fintrz	e19,e19
 	fmove.l	e19,d6
 	move.w	d6,SFr_dLight(a7)
 	endc
+	endc
 
 	lea		.zero(pc),a2
 	load	(a2),e0					; through An: pc-relative AMMX operands read 2 bytes early
+	ifne	.constLight
+	load	SSt_flatVec(a1),e1		; intensity and colour combined, per word
+	else
 	load	SSt_lightVec(a1),e1		; lightC + 1 per word: R, G, B, 1
+	endc
 
 .row:
 	moveq	#-1,d6
@@ -131,12 +138,14 @@
 
 	ifeq	.persp
 	;---- affine: one run per row ----
+	ifeq	.constLight
 	fmove	e13,e19
 	fmul	e9,e19
 	fadd.s	EPos_iLeft(a0),e19
 	fintrz	e19,e19
 	fmove.l	e19,d4					; light
 	and.l	#$0000ffff,d4			; the 16-bit register: the pixel loop's move.l/lsr.l relies on a clear upper word
+	endc
 	fmove	e13,e19
 	fmul	e6,e19
 	fadd.s	EPos_uLeft(a0),e19
@@ -147,12 +156,15 @@
 	fadd.s	EPos_vLeft(a0),e19
 	fintrz	e19,e19
 	fmove.l	e19,d2					; v
+	ifeq	.constLight
 	move.w	SFr_dLight(a7),a0
+	endc
 	bsr.w	.run
 	bra.w	.next
 
 	else
 	;---- perspective: divide every 16 pixels ----
+	ifeq	.constLight
 	ifne	.poly
 	fmove.s	EPos_xPosRight(a0),e20
 	fsub.s	EPos_xPosLeft(a0),e20
@@ -163,6 +175,7 @@
 	fmul	e20,e22					; iDDA for this row
 	else
 	fmove	e9,e22
+	endc
 	endc
 
 	fmove	e13,e14
@@ -179,6 +192,7 @@
 	fmove	e16,e18
 	fdiv	e14,e18					; v0
 
+	ifeq	.constLight
 	fmove	e13,e19
 	fmul	e22,e19
 	fadd.s	EPos_iLeft(a0),e19
@@ -189,6 +203,7 @@
 	fintrz	e19,e19
 	fmove.l	e19,d6
 	move.w	d6,a0					; dLight
+	endc
 	fmove	e17,e19
 	fintrz	e19,e19
 	fmove.l	e19,d1					; u
