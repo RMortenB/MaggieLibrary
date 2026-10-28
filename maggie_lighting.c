@@ -89,9 +89,9 @@ static float my_cosf(float x)
 	float c;
 
 	__asm(
-		"fmove.s %0, fp0\n\t"
+		"fmove.s %1, fp0\n\t"
 		"fcos.x fp0\n\t"
-		"fmove.s fp0,%1\n\t"
+		"fmove.s fp0,%0\n\t"
 		: "=r"(c)
 		: "r"(x)
 		: "fp0", "cc"
