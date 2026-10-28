@@ -22,6 +22,9 @@
 ;	e9	uowBias		e23	vowBias
 ;	e11	zDDA (.doZ)	e13	iDDA (flat only)
 ;	e15	oowDDA		e18	uowDDA		e21	vowDDA
+;
+; With MAG_DRAWMODE_MIPMAP the row also writes $dff248, the chipset's mip size code at oow full
+; scale. That borrows e2/e3/e16/e22 and d0/d1, between the coordinate arithmetic and its stores.
 
 	sub.l	d0,d1; yLen
 	ble.w	.allDone
@@ -169,6 +172,51 @@
 	fmul	e23,e14,e22				; vowBias  * wPos
 	fadd	e16,e8					; uow
 	fadd	e22,e19					; vow
+
+	; MAG_DRAWMODE_MIPMAP: the chipset walks the level down the span itself, off the top bits of
+	; oow, but it needs where to start - the level this span takes where oow is at full scale. Cu
+	; and Cv are the quotient-rule numerators, which the algebra leaves constant across the span,
+	; so the texel rate is sqrt(Cu*Cu + Cv*Cv) times a per-primitive constant, and a float's bit
+	; pattern is its own log: one add and one shift. mipLevelT comes from maggie_divsetup.c, the
+	; register contract is in MipSelect_FPGA.txt. Borrows e2/e3/e16/e22, all dead by here.
+	tst.w	MB_mipPerPixel(a6)
+	beq.b	.noMip
+
+	fmul	e18,e14,e2				; uowDDA * wPos
+	fmul	e15,e17,e3				; oowDDA * uPos
+	fmul	e21,e14,e16				; vowDDA * wPos
+	fmul	e15,e20,e22				; oowDDA * vPos
+	fsub	e3,e2					; Cu
+	fsub	e22,e16					; Cv
+	fmul	e2,e2
+	fmul	e16,e16
+	fadd	e16,e2					; the rate squared, bar the per-primitive scale
+
+	fmove.s	e2,d0					; the bit pattern reads as 2^23 * (log2 + 127)
+	add.l	MB_mipLevelT(a6),d0
+	bfexts	d0{0:8},d1				; >> 24: the mip LEVEL at oow full scale, signed
+
+	; The chipset's mip field is a size code counting up - 0 is 32x32, 5 is 1024x1024 - so what
+	; goes in the register is the texture's own code less the level, and it runs the other way.
+	; It needs headroom above that code, not below: a surface magnified where it is nearest asks
+	; for a level finer than 0, and the chipset clamps that back down per pixel. Clamping it here
+	; instead would leave the chipset's own half-octave term piling onto a value already coarse.
+	moveq	#0,d0
+	move.w	MB_mipSizeCode(a6),d0
+	sub.l	d1,d0
+	bpl.b	.mipNotLow
+
+	moveq	#0,d0					; minified past the coarsest level the texture has
+	bra.b	.mipWrite
+.mipNotLow:
+	moveq	#15,d1
+	cmp.l	d1,d0
+	ble.b	.mipWrite
+
+	move.l	d1,d0					; 4 bits; the chipset clamps to the texture anyway
+.mipWrite:
+	move.w	d0,Maggie_mipTop(a0)
+.noMip:
 
 	; All three accumulators are unsigned and reach past 2^31 - oow by construction, u and v
 	; from 8 repeats up - and fmove.l is signed, so each converts biased and is corrected on

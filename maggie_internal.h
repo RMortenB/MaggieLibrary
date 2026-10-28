@@ -243,13 +243,15 @@ struct MaggieBase
 
 	/*******************/
 
-	UWORD texSize;
-	APTR texture;
+	// The bound texture's size code, as the chipset counts it: 0 = 32x32 up to 5 = 1024x1024.
+	UWORD mipSizeCode;
+	// MAG_DRAWMODE_MIPMAP with the divide core: the per-primitive constant the raster adds to a span's float bit pattern to get the mip level at oow full scale. Reuses a dead APTR, so no hardcoded MB_ offset moves.
+	LONG mipLevelT;
 
 	/*******************/
 
 	UWORD drawMode;
-	UWORD textureFlags;
+	UWORD mipPerPixel;			// nonzero when the span renderer has to write $dff248; reuses a dead UWORD
 
 	/*******************/
 
@@ -421,9 +423,10 @@ typedef struct
 
 /*****************************************************************************/
 
-// The divide core's two extra registers sit BELOW the block above, at $dff240 and
-// $dff244 against its $dff250 base, so the raster reaches them as Maggie_oow(a0) /
-// Maggie_oowDelta(a0) with negative displacements (raster/raster_structs.i).
+// The divide core's three extra registers sit BELOW the block above, at $dff240,
+// $dff244 and $dff248 against its $dff250 base, so the raster reaches them as
+// Maggie_oow(a0) / Maggie_oowDelta(a0) / Maggie_mipTop(a0) with negative
+// displacements (raster/raster_structs.i).
 // In MAG_DRAWMODE_PERPIXEL_MAPPING uCoord/vCoord/uDelta/vDelta stop being texture
 // coordinates and carry the u/w and v/w numerators instead; the core divides them by
 // oow per pixel and produces the coordinate itself.
@@ -432,6 +435,7 @@ typedef struct
 {
 	ULONG	oow;				/* $dff240 | 32bit 1/w, full scale at the primitive's nearest point */
 	LONG	oowDelta;			/* $dff244 | 32bit d(1/w), two's complement */
+	UWORD	mipTop;				/* $dff248 | 4bit mip SIZE CODE where oow is at full scale, per span */
 } __attribute__((packed)) MaggieDivRegs;
 
 extern volatile MaggieDivRegs maggieDivRegs;

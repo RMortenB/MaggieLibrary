@@ -15,6 +15,9 @@ _Static_assert(__builtin_offsetof(MaggieBase, scissor.y1) == 468, "MB_scissorY1 
 _Static_assert(__builtin_offsetof(MaggieBase, cullSign) == 158330, "MB_cullSign in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, primMinY) == 158334, "MB_primMinY in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, primMaxY) == 158338, "MB_primMaxY in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, mipSizeCode) == 118, "MB_mipSizeCode in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, mipLevelT) == 120, "MB_mipLevelT in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, mipPerPixel) == 126, "MB_mipPerPixel in raster/raster_structs.i is stale");
 
 // The edge table's layout is equally hardcoded: STRUCTURE EPos in raster/raster_structs.i, written by the edge walkers and read by the span renderers.
 _Static_assert(sizeof(magEdgePos) == 32, "EPos_Size in raster/raster_structs.i is stale");
@@ -50,6 +53,7 @@ static void SetupSoft(MaggieBase *lib)
 	lib->soft.lightVec[1] = ((lib->colour >> 8) & 0xff) + 1;
 	lib->soft.lightVec[2] = (lib->colour & 0xff) + 1;
 	lib->soft.lightVec[3] = 1;
+	lib->mipPerPixel = 0;
 
 	// Each run picks its level from its texel step, as the chipset does; 32x32 has no chain, the same rule as SetupHW.
 	UWORD size = lib->soft.texSize;
@@ -120,7 +124,15 @@ static void SetupHW(MaggieBase *lib)
 
 	maggieRegs.texture = txtrData;
 
-	if((txtrSize != 5) && (mode & MAG_DRAWMODE_MIPMAP))
+	if(txtrSize <= 5) // NOTE: This handles the case where the mipmaps breaks 32x32 textures.
+	{
+		mode &= ~MAG_DRAWMODE_MIPMAP;
+	}
+
+	// In the per-pixel mode the u/v delta registers hold numerators rather than texel steps, so a
+	// level counted off them means nothing. There the driver supplies it instead: the span renderer
+	// writes $dff248 and the chipset refines it per pixel from oow. See MipSelect_FPGA.txt.
+	if(mode & MAG_DRAWMODE_MIPMAP)
 	{
 		maggieRegs.texSize = txtrSize | MAGGIE_TEXSIZE_MIPMAP;
 	}
@@ -128,6 +140,14 @@ static void SetupHW(MaggieBase *lib)
 	{
 		maggieRegs.texSize = txtrSize;
 	}
+
+	// Gates both the per-primitive constant in MaggieSetupDivide and the per-span write in the
+	// raster, so a batch that wants no mipmapping pays one test per scanline and nothing else.
+	lib->mipPerPixel = ((mode & MAG_DRAWMODE_MIPMAP) && (drawMode & MAGGIE_MODE_PERPIXEL)) ? 1 : 0;
+
+	// $dff248 carries a size code, not a level: the chipset's own mip field counts 0 = 32x32 up
+	// to 5 = 1024x1024, so the texture's code is the finest end and the level runs down from it.
+	lib->mipSizeCode = (UWORD)(txtrSize - 5);
 }
 
 /*****************************************************************************/

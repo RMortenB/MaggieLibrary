@@ -82,11 +82,12 @@
 		LONG	Maggie_depthDelta			;			/* 58 | 32bit Delta (16:16) */
 		LONG	Maggie_Size
 
-; The divide core's accumulators live below the block above - $dff240/$dff244 against the
-; $dff250 base every renderer loads - so they are reached by negative displacement off the
-; same a0. Mirrored by MaggieDivRegs in maggie_internal.h.
+; The divide core's registers live below the block above - $dff240/$dff244/$dff248 against
+; the $dff250 base every renderer loads - so they are reached by negative displacement off
+; the same a0. Mirrored by MaggieDivRegs in maggie_internal.h.
 Maggie_oow		EQU	-16
 Maggie_oowDelta	EQU	-12
+Maggie_mipTop	EQU	-8
 
 GetScreenPtr MACRO 
 	move.l	104(a6),\1
@@ -115,3 +116,6 @@ MB_scissorY1	EQU	468
 MB_cullSign	EQU	158330
 MB_primMinY	EQU	158334
 MB_primMaxY	EQU	158338
+MB_mipSizeCode	EQU	118
+MB_mipLevelT	EQU	120
+MB_mipPerPixel	EQU	126
