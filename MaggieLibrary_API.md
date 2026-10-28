@@ -86,7 +86,7 @@ MaggieLibrary is a 3D graphics rendering library for Amiga systems, providing fu
 - In addition, some functions will destroy the contents of all En registers.
 - Other than the Maggie registers, no hardware registers are modified.
 - The floating point rounding mode is assumed to be `To Zero` (RZ).
-- Nothing is drawn until a texture is bound with `magSetTexture`: every draw call returns immediately without one.
+- Nothing is drawn until a texture is bound with `magSetTexture`: every draw call returns immediately without one. A buffered draw call likewise draws nothing if the current vertex buffer, or for the indexed calls the current index buffer, is not an allocated handle.
 
 ## Boards with and without Maggie
 
@@ -611,7 +611,7 @@ Upload index data to a buffer.
   - None
 
 - Notes
-  - Known issue: `startIndx` currently offsets the *source* array, and the data is always written from the start of the buffer. Upload with `startIndx` 0 until this is fixed.
+  - `indx[0]` is written to index `startIndx` of the buffer, as with the vertex uploads. Indices past the end of the buffer are dropped.
 
 ### magFreeIndexBuffer
 
@@ -1098,7 +1098,7 @@ Draw sprites from user-provided data.
   - None
 
 - Notes
-  - The `colour` field is used as it is as the sprite's 16-bit intensity (its low word), not converted from RGB like the vertex buffer colours are.
+  - The `colour` field is an RGB colour, converted to grayscale intensity like the vertex buffer colours.
 
 ## Vertex Attribute Uploads
 
