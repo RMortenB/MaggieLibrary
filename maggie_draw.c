@@ -173,6 +173,10 @@ static int CanDraw(MaggieBase *lib)
 
 static void BeginDrawBatch(MaggieBase *lib)
 {
+#if PROFILE
+	ULONG batchStart = GetClocks();
+	lib->profile.drawCalls++;
+#endif
 	SetupHW(lib);
 
 	UWORD mode = lib->drawMode;
@@ -251,6 +255,9 @@ static void BeginDrawBatch(MaggieBase *lib)
 	lib->edgeFuncUp = lib->edgeFuncUpLit;
 
 	SelectScanFunctions(lib);
+#if PROFILE
+	lib->profile.batchSetup += GetClocks() - batchStart;
+#endif
 }
 
 /*****************************************************************************/
@@ -581,7 +588,13 @@ void magDrawTrianglesUP(REG(a0, struct MaggieVertex *vtx), REG(d0, UWORD nVerts)
 {
 	UWORD vBuffer = GetUserVertexBuffer(lib);
 
+#if PROFILE
+	ULONG copyStart = GetClocks();
+#endif
 	magUploadVertexBuffer(vBuffer, vtx, 0, nVerts, lib);
+#if PROFILE
+	lib->profile.upCopy += GetClocks() - copyStart;
+#endif
 
 	UWORD oldVBuffer = lib->vBuffer;
 
@@ -599,8 +612,14 @@ void magDrawIndexedTrianglesUP(REG(a0, struct MaggieVertex *vtx), REG(d0, UWORD 
 	UWORD vBuffer = GetUserVertexBuffer(lib);
 	UWORD iBuffer = GetUserIndexBuffer(lib);
 
+#if PROFILE
+	ULONG copyStart = GetClocks();
+#endif
 	magUploadVertexBuffer(vBuffer, vtx, 0, nVerts, lib);
 	magUploadIndexBuffer(iBuffer, indx, 0, nIndx, lib);
+#if PROFILE
+	lib->profile.upCopy += GetClocks() - copyStart;
+#endif
 
 	UWORD oldVBuffer = lib->vBuffer;
 	UWORD oldIBuffer = lib->iBuffer;
@@ -621,8 +640,14 @@ void magDrawIndexedPolygonsUP(REG(a0, struct MaggieVertex *vtx), REG(d0, UWORD n
 	UWORD vBuffer = GetUserVertexBuffer(lib);
 	UWORD iBuffer = GetUserIndexBuffer(lib);
 
+#if PROFILE
+	ULONG copyStart = GetClocks();
+#endif
 	magUploadVertexBuffer(vBuffer, vtx, 0, nVerts, lib);
 	magUploadIndexBuffer(iBuffer, indx, 0, nIndx, lib);
+#if PROFILE
+	lib->profile.upCopy += GetClocks() - copyStart;
+#endif
 
 	UWORD oldVBuffer = lib->vBuffer;
 	UWORD oldIBuffer = lib->iBuffer;

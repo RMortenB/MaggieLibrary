@@ -564,6 +564,12 @@ void magEndScene(REG(a6, MaggieBase *lib))
 			{
 				TextOut(lib, "Prims :%d rows/p:%d", lib->profile.prims, lib->profile.softRows / lib->profile.prims);
 				TextOut(lib, "SetupA:%d edges:%d", lib->profile.primSetup / lib->profile.prims, lib->profile.primEdges / lib->profile.prims);
+
+				// What Draw holds besides the timed parts, per primitive: clip classification and the per-call glue.
+				ULONG timed = spans + lib->profile.trans + lib->profile.texgen + lib->profile.light + lib->profile.primSetup + lib->profile.primEdges + lib->profile.batchSetup;
+				ULONG other = (lib->profile.draw > timed) ? lib->profile.draw - timed : 0;
+				TextOut(lib, "Calls :%d batch:%d", lib->profile.drawCalls, lib->profile.drawCalls ? lib->profile.batchSetup / lib->profile.drawCalls : 0);
+				TextOut(lib, "UPcopy:%d other/p:%d", lib->profile.upCopy, other / lib->profile.prims);
 			}
 		}
 
