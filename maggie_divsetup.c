@@ -13,7 +13,12 @@
 // Per primitive, not per mesh - a triangle clipped nearer than the mesh minimum would wrap.
 // Short of 2^32 by 2^19: the edge walk accumulates oowLeft per scanline, so float drift can
 // carry it past oowMax, and the raster's fmove.l wraps rather than saturates.
-#define OOW_FULL		4294443008.0f		// 2^32 - 2^19
+// Diagnostic divisor: >1 runs oow below full scale, which moves every pixel to a lower ROM index without changing the coordinate, since uow and the biases scale with it.
+#ifndef OOW_SCALE_DIV
+#define OOW_SCALE_DIV	1
+#endif
+
+#define OOW_FULL		(4294443008.0f / OOW_SCALE_DIV)		// 2^32 - 2^19
 
 // The core's coordinate is normalised - it never sees the texture size - and its accumulator
 // format is uow = u_norm * 2^20 * oow / 2^24. The library already carries u pre-scaled by

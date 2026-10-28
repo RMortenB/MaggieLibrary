@@ -65,6 +65,13 @@ ifdef PROFILE
 CFLAGS += -DPROFILE=$(PROFILE)
 endif
 
+# Diagnostic: runs oow below full scale, which moves every pixel to a lower reciprocal-ROM
+# index without changing the coordinate, because uow and the biases scale with it.
+#   make static OOW_SCALE_DIV=1.6f    near point lands on ROM index 159 instead of 255
+ifdef OOW_SCALE_DIV
+CFLAGS += -DOOW_SCALE_DIV=$(OOW_SCALE_DIV)
+endif
+
 # Boundary the texture DATA is aligned to (not the magTexture header). The chipset is handed
 # GetTextureData(), so this is the alignment it actually sees.
 #   make static TEXTURE_DATA_ALIGN=64
@@ -85,6 +92,7 @@ LDLIBS=
 
 OBJSC=$(SOURCES:.c=.o)
 OBJS=$(OBJSC:.s=.o)
+
 # The V2 cores (Apollo boards 1, 2, 6) lack the three-operand FPU forms, so the asm the software
 # path runs is assembled a second time with them expanded to two-operand pairs (fpu2op.awk), its
 # public symbols suffixed V2. MaggiePresent's board ID picks the set at init.
