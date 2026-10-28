@@ -397,6 +397,30 @@ typedef struct
 
 /*****************************************************************************/
 
+// Bits in the chipset's own mode register (MaggieRegs.mode, $dff262) and in texSize.
+//
+// These are NOT the library's MAG_DRAWMODE_* flags and are assigned independently of them:
+// depthbuffer and bilinear are swapped between the two words, and PERPIXEL happens to hold the
+// same value as MAG_DRAWMODE_PERPIXEL_MAPPING by coincidence. So never pass a draw mode straight
+// through to the register - SetupHW translates, bit by bit, and is the only place that should.
+//
+// Named after what the register layout above documents where it does (bilinear, zbuffer, 16-bit
+// output) and after the driving draw-mode flag where nothing in the tree records the effect
+// (DEPTH_MASK, whose bit is written but documented nowhere).
+
+#define MAGGIE_MODE_BILINEAR		0x0001		// bit 0
+#define MAGGIE_MODE_ZBUFFER			0x0002		// bit 1
+#define MAGGIE_MODE_16BIT			0x0004		// bit 2, 16-bit output
+#define MAGGIE_MODE_DEPTH_MASK		0x0008		// bit 3
+#define MAGGIE_MODE_BLEND_ADD		0x0040		// bit 6
+#define MAGGIE_MODE_BLEND_MUL		0x0080		// bit 7
+#define MAGGIE_MODE_CLAMP			0x0100		// bit 8, clamps both u and v
+#define MAGGIE_MODE_PERPIXEL		0x0400		// bit 10, the divide core
+
+#define MAGGIE_TEXSIZE_MIPMAP		0x0010		// bit 4 of texSize: chipset picks the level
+
+/*****************************************************************************/
+
 // The divide core's two extra registers sit BELOW the block above, at $dff240 and
 // $dff244 against its $dff250 base, so the raster reaches them as Maggie_oow(a0) /
 // Maggie_oowDelta(a0) with negative displacements (raster/raster_structs.i).

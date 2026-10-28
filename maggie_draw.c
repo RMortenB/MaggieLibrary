@@ -44,7 +44,7 @@ static void SetupSoft(MaggieBase *lib)
 
 	lib->soft.texture = GetTextureData(texture);
 	lib->soft.texSize = GetTexSizeIndex(texture);
-	lib->soft.clamp = 0;
+	lib->soft.clamp = (lib->drawMode & MAG_DRAWMODE_CLAMP) ? 1 : 0;
 	lib->soft.lightRGBA = lib->colour;
 	lib->soft.lightVec[0] = ((lib->colour >> 16) & 0xff) + 1;
 	lib->soft.lightVec[1] = ((lib->colour >> 8) & 0xff) + 1;
@@ -72,38 +72,39 @@ static void SetupHW(MaggieBase *lib)
 	UWORD drawMode = 0;
 	if(mode & MAG_DRAWMODE_BILINEAR)
 	{
-		drawMode |=  0x0001;
+		drawMode |= MAGGIE_MODE_BILINEAR;
 	}
 	if(mode & MAG_DRAWMODE_DEPTHBUFFER)
 	{
-		drawMode |= 0x0002;
+		drawMode |= MAGGIE_MODE_ZBUFFER;
 	}
 	if((mode & MAG_DRAWMODE_BLEND_MASK) == MAG_DRAWMODE_BLEND_ADD)
 	{
-		drawMode |= 0x0040;
+		drawMode |= MAGGIE_MODE_BLEND_ADD;
 	}
 	if((mode & MAG_DRAWMODE_BLEND_MASK) == MAG_DRAWMODE_BLEND_MUL)
 	{
-		drawMode |= 0x0080;
+		drawMode |= MAGGIE_MODE_BLEND_MUL;
 	}
 	if(mode & MAG_DRAWMODE_DEPTH_MASK)
 	{
-		drawMode |= 0x0008;
+		drawMode |= MAGGIE_MODE_DEPTH_MASK;
+	}
+	if(mode & MAG_DRAWMODE_CLAMP)
+	{
+		drawMode |= MAGGIE_MODE_CLAMP;
 	}
 	UWORD modulo = 4;
 	if(!(mode & MAG_DRAWMODE_32BIT))
 	{
-		drawMode |= 0x0004;
+		drawMode |= MAGGIE_MODE_16BIT;
 		modulo = 2;
 	}
 	// Hand the divide core the numerators rather than finished coordinates. Affine wins if
 	// both mapping bits are set, matching SelectScanFunctions.
-	// Bit 10. That it is numerically the same as MAG_DRAWMODE_PERPIXEL_MAPPING is a
-	// coincidence: this is the chipset's mode word, whose bits are assigned independently of
-	// the library's draw mode - depthbuffer and bilinear are swapped between the two, above.
 	if((mode & MAG_DRAWMODE_PERPIXEL_MAPPING) && !(mode & MAG_DRAWMODE_AFFINE_MAPPING))
 	{
-		drawMode |= 0x0400;
+		drawMode |= MAGGIE_MODE_PERPIXEL;
 	}
 	maggieRegs.mode = drawMode;
 	maggieRegs.modulo = modulo;
@@ -121,7 +122,7 @@ static void SetupHW(MaggieBase *lib)
 
 	if((txtrSize != 5) && (mode & MAG_DRAWMODE_MIPMAP))
 	{
-		maggieRegs.texSize = txtrSize | 0x0010;
+		maggieRegs.texSize = txtrSize | MAGGIE_TEXSIZE_MIPMAP;
 	}
 	else
 	{

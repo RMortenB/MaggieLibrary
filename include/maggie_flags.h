@@ -10,6 +10,8 @@
 #define MAG_DRAWMODE_LIGHTING		0x0008
 #define MAG_DRAWMODE_CULL_CCW		0x0010
 #define MAG_DRAWMODE_MIPMAP			0x0080
+/* Clamps u and v to the texture instead of the default wrap, both axes at once. */
+#define MAG_DRAWMODE_CLAMP			0x0800
 
 /*****************************************************************************/
 
