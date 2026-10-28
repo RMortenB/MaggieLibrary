@@ -536,7 +536,7 @@ The buffer may be allocated bigger than you need, but not smaller.
     - The max amount of vertices this buffer can hold.
 
 - Outputs
-  - Handle of the vertex buffer (d0), or `0xffff` if no handle is free.
+  - Handle of the vertex buffer (d0), or `0xffff` if no handle is free or the memory can't be allocated.
 
 ### magUploadVertexBuffer
 
@@ -560,6 +560,7 @@ Upload vertex data to a buffer.<br>
 
 - Notes
   - There is some data transformation when uploading vertex data, so it may be slower than expected.
+  - Vertices past the end of the buffer are dropped, and an invalid handle uploads nothing. The same holds for the single-attribute uploads.
 
 ### magFreeVertexBuffer
 
@@ -588,7 +589,7 @@ Allocate an index buffer.
     - The max amount of indices this buffer can hold.
 
 - Outputs
-  - Handle of the index buffer (d0), or `0xffff` if no handle is free.
+  - Handle of the index buffer (d0), or `0xffff` if no handle is free or the memory can't be allocated.
 
 ### magUploadIndexBuffer
 
@@ -611,7 +612,7 @@ Upload index data to a buffer.
   - None
 
 - Notes
-  - `indx[0]` is written to index `startIndx` of the buffer, as with the vertex uploads. Indices past the end of the buffer are dropped.
+  - `indx[0]` is written to index `startIndx` of the buffer, as with the vertex uploads. Indices past the end of the buffer are dropped, and an invalid handle uploads nothing.
 
 ### magFreeIndexBuffer
 
@@ -807,6 +808,7 @@ Specify 2D texture coordinate in immediate mode.
 
 - Inputs
   - texReg (d0)
+    - Must be less than `MAGGIE_MAX_TEXCOORDS` (1); other values are ignored.
   - u (fp0)
   - v (fp1)
 
@@ -823,6 +825,7 @@ The `w` component is reserved for projected textures; it is stored but not used 
 
 - Inputs
   - texReg (d0)
+    - Must be less than `MAGGIE_MAX_TEXCOORDS` (1); other values are ignored.
   - u (fp0)
   - v (fp1)
   - w (fp2)
