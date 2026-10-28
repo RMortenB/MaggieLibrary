@@ -154,7 +154,7 @@ int main(int argc, char *argv[])
 	APTR vblHandle;
 	int iBuffer, vBuffer;
 
-	MaggieBase = OpenLibrary((UBYTE *)"maggie.library", 0);
+	MaggieBase = OpenLibrary((UBYTE *)"libs/maggie.library", 0);
 
 	if(!MaggieBase)
 	{
@@ -240,7 +240,7 @@ int main(int argc, char *argv[])
 		magSetLightCone(0, 15.0f * 3.1415927f / 180.0f);
 		magSetLightType(0, MAG_LIGHT_SPOT);
 
-		magSetLightColour(1, 0x00ffffff);
+		magSetLightColour(1, 0x000f0f0f);
 		magSetLightType(1, MAG_LIGHT_AMBIENT);
 
 		magSetTexture(0, txtr);
@@ -287,7 +287,7 @@ int main(int argc, char *argv[])
 	FreeMem(screenMem, SCREENSIZE * NFRAMES + 16);
 
 	CloseLibrary(LowLevelBase);
-//	RemLibrary(MaggieBase);
+	RemLibrary(MaggieBase);
 	CloseLibrary(MaggieBase);
 
 	return 0;
