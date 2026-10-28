@@ -173,8 +173,6 @@ void TransformToSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, vec3 *
 
 /*****************************************************************************/
 
-// These are reset on EndDraw.
-
 void magSetWorldMatrix(REG(a0, float *matrix), REG(a6, MaggieBase *lib))
 {
 	memcpy(&lib->worldMatrix, matrix, sizeof(mat4));

@@ -39,7 +39,7 @@ _Static_assert(__builtin_offsetof(magGradients, vowBias) == 32, "Grad_vowBias is
 
 /*****************************************************************************/
 
-// No chipset: keep what maggie_softspan.c needs instead of writing registers. Bilinear, mipmap and the blend modes are not emulated yet.
+// No chipset: keep what maggie_softspan.c needs instead of writing registers. Bilinear and the blend modes are not emulated yet.
 
 static void SetupSoft(MaggieBase *lib)
 {

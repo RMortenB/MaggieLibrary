@@ -6,6 +6,8 @@
 
 - [maggie.library API Documentation](#maggielibrary-api-documentation)
 	- [Table of Contents](#table-of-contents)
+	- [Boards with and without Maggie](#boards-with-and-without-maggie)
+		- [Loading a particular copy of the library](#loading-a-particular-copy-of-the-library)
 	- [Linkage: Shared or Static](#linkage-shared-or-static)
 		- [magCreateContext](#magcreatecontext)
 		- [magDeleteContext](#magdeletecontext)
@@ -84,6 +86,21 @@ MaggieLibrary is a 3D graphics rendering library for Amiga systems, providing fu
 - In addition, some functions will destroy the contents of all En registers.
 - Other than the Maggie registers, no hardware registers are modified.
 - The floating point rounding mode is assumed to be `To Zero` (RZ).
+- Nothing is drawn until a texture is bound with `magSetTexture`: every draw call returns immediately without one.
+
+## Boards with and without Maggie
+
+The library picks its renderer once, when it is initialised, from the Apollo board ID:
+
+- **V4 (and other 68080 boards with the chipset):** the Maggie chipset draws the spans.
+- **V2 (board IDs 1, 2 and 6):** there is no Maggie, so the library draws the spans with the CPU (AMMX), using two-operand FPU code the V2 cores can run. The API is identical. Textures are stored as RGBA instead of DXT1.
+  - Not emulated on the software path: `MAG_DRAWMODE_BILINEAR` (always point sampled) and the blend modes (always replace). `MAG_DRAWMODE_PERPIXEL_MAPPING` falls back to dividing every 16 pixels.
+  - A program using the library on a V2 must call `SetSR(0x800, 0x800)` at startup. Without the Apollo bit AmigaOS does not save the E registers across task switches, and the renderer's E-register code glitches. The library does not change the caller's SR itself.
+  - The V2's display is not SAGA: open the screen mode through Intuition (see `samples/ZBuffer_v2`) instead of writing `SAGA_ScreenMode`.
+
+### Loading a particular copy of the library
+
+`OpenLibrary("maggie.library", 0)` returns a copy that is already resident if there is one, and otherwise loads `LIBS:maggie.library` before looking anywhere else. To run a build that sits next to your program, open it by path, `OpenLibrary("libs/maggie.library", 0)`, and call `RemLibrary(MaggieBase)` right before `CloseLibrary` so the copy is expunged on exit; otherwise the next program that opens it gets the one left in memory.
 
 ## Linkage: Shared or Static
 
@@ -134,7 +151,7 @@ Tear down a context created by `magCreateContext`. Frees the depth buffer, any v
 ```c
 void magSetScreenMemory(APTR pixels, UWORD xres, UWORD yres);
 ```
-Set the screen pixel buffer and resolution. The max resolution is 1920x1080.
+Set the screen pixel buffer and resolution. The max resolution is 1920x1080; this is not checked.
 
 - Inputs
   - pixels (a0)
@@ -142,10 +159,13 @@ Set the screen pixel buffer and resolution. The max resolution is 1920x1080.
   - xres (d0)
     - X resolution of render target
   - yres (d1)
-    - Yresolution of render target
+    - Y resolution of render target
 
 - Outputs
   - None
+
+- Notes
+  - Resets the scissor rectangle to the whole buffer.
 
 ### magSetTexture
 
@@ -154,7 +174,7 @@ void magSetTexture(UWORD unit, UWORD txtr);
 ```
 
 Bind a texture to a texture unit for rendering.
-There is currently only one unit.
+There is currently only one unit, and `unit` is ignored.
 
 - Inputs
   - unit (d0)
@@ -212,11 +232,14 @@ Set the current drawing mode.
     - `MAG_DRAWMODE_DEPTHBUFFER | MAG_DRAWMODE_BILINEAR` enables the depth buffer together with bilinear texture filtering.
   - `MAG_DRAWMODE_NORMAL` This is just the mode to set when no other option is set.
   - `MAG_DRAWMODE_DEPTHBUFFER` Enables depth buffering. The depth buffer used is a 16 bit w-buffer, so adjust your projection matrix accordingly.
-  - `MAG_DRAWMODE_BILINEAR` Enables bilinear textuer sampling
+  - `MAG_DRAWMODE_BILINEAR` Enables bilinear texture sampling
   - `MAG_DRAWMODE_32BIT` Must be specified when rendering to a 32 bit render target. The default is a 16 bit render target.
   - `MAG_DRAWMODE_LIGHTING` Enables the lights. See the [Lighting](#lighting) for how to use the lights.
   - `MAG_DRAWMODE_CULL_CCW` Inverts the cull mode to counter-clockwise. Culling is always done, and the default is clockwise.
-  - `MAG_DRAWMODE_MIPMAP` Turns on auto mipmapping. The mipmapping is enabled even if no mipmaps are uploaded for the current texture, so beware!
+  - `MAG_DRAWMODE_MIPMAP` Turns on auto mipmapping. The mipmapping is enabled even if no mipmaps are uploaded for the current texture, so beware! 32x32 textures have no smaller levels, so they are never mipmapped.
+    - With `MAG_DRAWMODE_PERPIXEL_MAPPING` the level is chosen per pixel: the library writes each span's level to the divide core and the chipset refines it from 1/w. Otherwise the chipset picks it per run. On the software path each scanline uses one level, chosen from its texel step.
+  - `MAG_DRAWMODE_DEPTH_MASK` Together with `MAG_DRAWMODE_DEPTHBUFFER`: depth test without writing the depth buffer.
+  - `MAG_DRAWMODE_CLAMP` Clamps u and v to the edge of the texture instead of wrapping. Applies to both axes at once.
   - `MAG_DRAWMODE_AFFINE_MAPPING` Turns off perspective correct textures. This runs a lot faster for smaller triangles.
   - `MAG_DRAWMODE_PERPIXEL_MAPPING` Perspective correction done per pixel by the chipset's divide core, instead of re-divided every 16 pixels on the CPU. Much cheaper per scanline, and there are no 16-pixel segment ends. **Requires the divide core in the FPGA and renders garbage without it**, so it is opt-in and the caller has to know the target has it. Ignored if `MAG_DRAWMODE_AFFINE_MAPPING` is also set. One limit differs from the other mappings: the core's coordinate holds 16 texture repeats, so the u (or v) *span across a single triangle* must stay under 16 — the absolute value is unrestricted, since the library rebases each primitive onto its own minimum. Content tiling more than 16 times over one triangle needs subdividing.
   - `MAG_DRAWMODE_BLEND_REPLACE` Disables blending.
@@ -308,7 +331,7 @@ Set the perspective projection matrix.<br>
 
 - Inputs
   - matrix (a0)
-    - 4x4 matrix of floats for the view matrix
+    - 4x4 matrix of floats for the perspective matrix
 
 - Outputs
   - None
@@ -414,7 +437,7 @@ Draw indexed triangles from the current index and vertex buffers.
 
 - Inputs
   - firstVtx (d0)
-    - The first vertex i nthe buffer used.
+    - The first vertex in the buffer used.
   - nVtx (d1)
     - The number of vertices used.
   - startIndx (d2)
@@ -438,7 +461,7 @@ Draw indexed polygons from the current index and vertex buffers.
 
 - Inputs
   - firstVtx (d0)
-    - The first vertex i nthe buffer used.
+    - The first vertex in the buffer used.
   - nVtx (d1)
     - The number of vertices used.
   - startIndx (d2)
@@ -513,7 +536,7 @@ The buffer may be allocated bigger than you need, but not smaller.
     - The max amount of vertices this buffer can hold.
 
 - Outputs
-  - Handle of the vertex buffer (d0)
+  - Handle of the vertex buffer (d0), or `0xffff` if no handle is free.
 
 ### magUploadVertexBuffer
 
@@ -565,7 +588,7 @@ Allocate an index buffer.
     - The max amount of indices this buffer can hold.
 
 - Outputs
-  - Handle of the index buffer (d0)
+  - Handle of the index buffer (d0), or `0xffff` if no handle is free.
 
 ### magUploadIndexBuffer
 
@@ -575,17 +598,20 @@ void magUploadIndexBuffer(UWORD iBuffer, UWORD *indx, UWORD startIndx, UWORD nIn
 Upload index data to a buffer.
 
 - Inputs
-  - vBuffer (d0)
+  - iBuffer (d0)
     - Index buffer to upload to.
-  - vtx (a0)
+  - indx (a0)
     - The index data to upload.
-  - startVtx (d1)
+  - startIndx (d1)
     - The start index of the upload.
-  - nVerts (d2)
+  - nIndx (d2)
     - The number of indices to upload
 
 - Outputs
   - None
+
+- Notes
+  - Known issue: `startIndx` currently offsets the *source* array, and the data is always written from the start of the buffer. Upload with `startIndx` 0 until this is fixed.
 
 ### magFreeIndexBuffer
 
@@ -614,10 +640,12 @@ Allocate a texture.
   - size (d0)
     - Log2 of the size of the texture.
 
+- Outputs
+  - Handle of the texture (d0), or `0xffff` if the size is unsupported, no handle is free or the memory can't be allocated.
 
 - Notes
   - All textures are square, and power of two.
-  - The size parameter is the log2 of the texture resolution (e.g. a 256x256 texture has a size of 8).
+  - The size parameter is the log2 of the texture resolution (e.g. a 256x256 texture has a size of 8). Sizes 5 (32x32) to 10 (1024x1024) are supported.
 
 ### magUploadTexture
 
@@ -635,21 +663,19 @@ Upload texture data.
   - data (a0)
     - texture data.
   - format (d2)
-    - Specify the formt of the data to upload.
+    - Specify the format of the data to upload.
 
 - Outputs
   - None
 
 - Notes
-  - All textures have all mipmaps allocated.
-  - The mipmap parameter is the log2 of the texture resolition.
+  - All textures have all mipmaps allocated, down to 32x32.
+  - The mipmap parameter is the log2 of the texture resolution, from 5 up to the texture's own size.
   - The input format can be `MAG_TEXFMT_DXT1`, `MAG_TEXFMT_RGB`, or `MAG_TEXFMT_RGBA`.
-  - The format used for texture data is always `MAG_TEXFMT_DXT1`.
+  - The format used for texture data is always `MAG_TEXFMT_DXT1` on Maggie. On the software path it is RGBA, and DXT1 input is decompressed.
     - When compressing the data, you can specify `MAG_TEXCOMP_HQ` to get a somewhat better quality against longer compression time.
   - `MAG_TEXFMT_RGBA` input is compressed to the 1 bit of alpha that DXT1 carries: a texel with an alpha below 128 becomes transparent, and Maggie leaves those pixels untouched when rasterizing. Alpha is never blended - it is either fully on or fully off.
     - The colour of a transparent texel is discarded, so it does not have to be a sensible colour, but the rest of the block still has to fit three colours instead of four. Keep a texture opaque if you do not need the cutout.
-
-It's the same as for the size parameter for the `magAllocateTexture` function.
 
 ### magFreeTexture
 
@@ -684,7 +710,8 @@ Begin a new scene.
 
 - Notes
   - This will take the library lock, so no other apps gets access until magEndScene is called.
-  - The function also invalidates all matrices, lighting state, depth buffer and draw mode.
+  - Turns all lights off (`MAG_LIGHT_OFF`), resets the colour set by `magSetRGB` to `0x00ffffff`, and sets the FPU rounding mode to RZ.
+  - Matrices, draw mode, bound buffers and texture, and the depth buffer contents are left as they were.
 
 ### magEndScene
 
@@ -723,7 +750,7 @@ Begin immediate mode drawing.<br>
 
 - Notes
   - Only triangles are allowed.
-  - Immediate drawing is quite slow as it just collects all the vertex attributes, and calls `magDrawTrianglesUP`.
+  - Immediate drawing is quite slow as it just collects the vertex attributes into an internal vertex buffer, and draws it with `magDrawTriangles`.
 
 ### magEnd
 
@@ -791,7 +818,8 @@ Specify 2D texture coordinate in immediate mode.
 ```c
 void magTexCoord3(int texReg, float u, float v, float w);
 ```
-Specify 3D texture coordinate in immediate mode.
+Specify 3D texture coordinate in immediate mode.<br>
+The `w` component is reserved for projected textures; it is stored but not used by the renderer yet.
 
 - Inputs
   - texReg (d0)
@@ -868,23 +896,28 @@ Set the clear depth value.
 ### magScissor
 
 ```c
-void magScissor(UWORD x, UWORD y, UWORD width, UWORD height);
+void magScissor(UWORD x0, UWORD y0, UWORD x1, UWORD y1);
 ```
 
 Set the scissor rectangle for the draw.
 
 - Inputs
-  - x (d0)
-  - y (d1)
-  - width (d2)
-  - height (d3)
+  - x0 (d0)
+    - Left edge, inclusive.
+  - y0 (d1)
+    - Top edge, inclusive.
+  - x1 (d2)
+    - Right edge, exclusive.
+  - y1 (d3)
+    - Bottom edge, exclusive.
 
 - Output
   - None
 
 - Notes
-  - The values are clamped. x/y > 0x7fff clamps to 0
-  - All values are in pixels
+  - The values are clamped: x0/y0 above 0x7fff are taken as negative and clamp to 0, and x1/y1 clamp to the resolution set with `magSetScreenMemory`.
+  - All values are in pixels.
+  - `magSetScreenMemory` resets the rectangle to the whole buffer, so call this after it.
 
 ## Lighting
 
@@ -904,6 +937,7 @@ Set the type of a light source.
     - `MAG_LIGHT_POINT` - This light is a point light source.
     - `MAG_LIGHT_DIRECTIONAL` - This light is a directional light source.
     - `MAG_LIGHT_SPOT` - This light is a spot light source.
+    - `MAG_LIGHT_AMBIENT` - Adds the light's intensity to every vertex.
 
 - Outputs
   - None
@@ -913,6 +947,8 @@ Set the type of a light source.
   - There are a maximum of `MAG_MAX_LIGHTS` lights. It's currently set to 8.
   - All lights are set to `MAG_LIGHT_OFF` when `magBeginScene` is called.
   - The parameters are comparable (but not equal to) to the fixed function light sources in OpenGL.
+  - Light positions and directions are given in world space.
+  - The lights add up and the sum is clamped to full intensity, so a bright ambient light hides the others: a white `MAG_LIGHT_AMBIENT` alone already lights everything fully. Keep ambient dim (e.g. `0x000f0f0f` to `0x00333333`).
 
 ### magSetLightPosition
 
@@ -955,6 +991,9 @@ Set the direction of a light.
 
 - Notes
   - Unused for the `MAG_LIGHT_POINT` light type.
+  - For `MAG_LIGHT_DIRECTIONAL` this is the direction the light travels.
+  - For `MAG_LIGHT_SPOT` it is the opposite: the direction from the lit area back towards the light. A spot at z = -20 shining towards +z takes (0, 0, -1).
+  - The direction is not normalised, and its length scales the result, so pass a unit vector. A world matrix with scale in it scales it too.
 
 ### magSetLightCone
 
@@ -967,7 +1006,7 @@ Set the cone angle for a spotlight.
   - light (d0)
     - Light number to set.
   - phi (fp0)
-    - The angle of the cone in radians.
+    - The angle between the cone's axis and its edge, in radians.
 
 - Outputs
   - None
@@ -975,6 +1014,7 @@ Set the cone angle for a spotlight.
 
 - Notes
   - Only used for the `MAG_LIGHT_SPOT` light type.
+  - Full intensity within `phi / 2` of the axis, fading to nothing at `phi`.
 
 ### magSetLightAttenuation
 
@@ -990,7 +1030,7 @@ Set the attenuation factor for a light.
     - How far the light reaches.
 
 - Notes
-  - The light will follow some inverse square law.
+  - Point and spot lights are scaled by `attenuation / distance^2`. Not used by directional or ambient lights.
 
 ### magSetLightColour
 
@@ -1036,8 +1076,8 @@ Draw sprites from the current vertex buffer.
 - Outputs
   - None
   
--Notes
-	This will only use the position and colour attribute from the vertex buffer.
+- Notes
+  - This will only use the position and colour attribute from the vertex buffer.
 
 ### magDrawSpritesUP
 
@@ -1056,10 +1096,13 @@ Draw sprites from user-provided data.
 
 - Outputs
   - None
- 
+
+- Notes
+  - The `colour` field is used as it is as the sprite's 16-bit intensity (its low word), not converted from RGB like the vertex buffer colours are.
+
 ## Vertex Attribute Uploads
 
-These funntions are for when you want to upload a single attribute for a vertex buffer.
+These functions are for when you want to upload a single attribute for a vertex buffer.
 
 ### magUploadVertexPositions
 
@@ -1131,7 +1174,7 @@ Upload 3D texture coordinates.
   - vBuffer (d0)
     - Handle to vertex buffer.
   - vtx (a0)
-    - Texture coordinates to upload, in float uvw triplets.
+    - Texture coordinates to upload, in float uvw triplets. `w` is reserved for projected textures and not used yet.
   - startVtx (d1)
     - First vertex's texture coordinate to modify.
   - nVerts (d2)
@@ -1149,8 +1192,8 @@ Upload vertex colours.
 - Inputs
   - vBuffer (d0)
     - Handle to vertex buffer.
-  - vtx (a0)
-    - Colours to upload, in float uvw triplets.
+  - colours (a0)
+    - Colours to upload, as RGB `ULONG`s.
   - startVtx (d1)
     - First vertex colour to modify.
   - nVerts (d2)

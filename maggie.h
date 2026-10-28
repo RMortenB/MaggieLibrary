@@ -25,14 +25,12 @@ UWORD *magGetDepthBuffer(); // This is the live depth buffer!
 /*****************************************************************************/
 /*****************************************************************************/
 
-// These are reset on EndDraw.
 void magSetWorldMatrix(float *matrix);
 void magSetViewMatrix(float *matrix);
 void magSetPerspectiveMatrix(float *matrix);
 
 /*****************************************************************************/
 
-// Calls OwnBlitter/DisownBlitter
 void magDrawTrianglesUP(struct MaggieVertex *vtx, UWORD nVerts);
 void magDrawIndexedTrianglesUP(struct MaggieVertex *vtx, UWORD nVtx, UWORD *indx, UWORD nIndx);
 void magDrawIndexedPolygonsUP(struct MaggieVertex *vtx, UWORD nVtx, UWORD *indx, UWORD nIndx);
@@ -45,7 +43,6 @@ void magSetIndexBuffer(WORD iBuffer);
 
 /*****************************************************************************/
 
-// Calls OwnBlitter/DisownBlitter
 void magDrawTriangles(UWORD startVtx, UWORD nVtx);
 void magDrawIndexedTriangles(UWORD firstVtx, UWORD nVtx, UWORD startIndx, UWORD nIndx);
 void magDrawIndexedPolygons(UWORD firstVtx, UWORD nVtx, UWORD startIndx, UWORD nIndx);
@@ -84,14 +81,13 @@ void magFreeTexture(UWORD txtr);
 
 /*****************************************************************************/
 
-// Library semaphore Lock. May reset _all_ state.
+// Library semaphore lock. magBeginScene turns the lights off and resets the colour.
 void magBeginScene();
 void magEndScene();
 
 /*****************************************************************************/
 
 // Immediate mode, or "slow mode"..
-// Calls OwnBlitter/DisownBlitter.
 void magBegin();
 void magEnd();
 
@@ -121,7 +117,7 @@ void magClearDepth(UWORD depth);
 
 /*****************************************************************************/
 
-void magScissor(UWORD x, UWORD y, UWORD width, UWORD height);
+void magScissor(UWORD x0, UWORD y0, UWORD x1, UWORD y1); // x1/y1 exclusive
 
 /*****************************************************************************/
 
@@ -132,8 +128,8 @@ void magDrawSpritesUP(struct MaggieSpriteVertex *vtx, UWORD nSprites, float spri
 
 void magUploadVertexPositions(UWORD vBuffer, struct vec3 *vtx, UWORD startVtx, UWORD nVerts);
 void magUploadVertexNormals(UWORD vBuffer, struct vec3 *normals, UWORD startVtx, UWORD nVerts);
-void magUploadVertexTexCoords2(UWORD vBuffer, struct vec3 *texCoords, UWORD startVtx, UWORD nVerts);
-void magUploadVertexTexCoords3(UWORD vBuffer, struct vec2 *texCoords, UWORD startVtx, UWORD nVerts);
+void magUploadVertexTexCoords2(UWORD vBuffer, struct vec2 *texCoords, UWORD startVtx, UWORD nVerts);
+void magUploadVertexTexCoords3(UWORD vBuffer, struct vec3 *texCoords, UWORD startVtx, UWORD nVerts);
 void magUploadVertexColours(UWORD vBuffer, ULONG *colours, UWORD startVtx, UWORD nVerts);
 
 /*****************************************************************************/

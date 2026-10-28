@@ -49,7 +49,7 @@ If you're taking over the system, you may skip this step. The semaphore may be t
 
 #### 1. Draw with buffers
 ```
-void magDrawTriangles(UWORD startIndex, UWORD nIndices)
+void magDrawTriangles(UWORD startVertex, UWORD nVertices)
 void magDrawIndexedTriangles(UWORD startVertex, UWORD nVertices, UWORD startIndex, UWORD nIndices)
 void magDrawIndexedPolygons(UWORD startVertex, UWORD nVertices, UWORD startIndex, UWORD nIndices)
 ```
@@ -62,8 +62,8 @@ UWORD indexBuffer = magAllocateIndexBuffer(UWORD numberOfIndices)
 
 Data to the buffers is uploaded with
 ```
-void magUploadVertexData(UWORD vBuffer, struct MaggieVertex *vtx, UWORD startVtx, UWORD nVerts)
-void magUploadIndexData(UWORD iBuffer, UWORD *indx, UWORD startIndx, UWORD nIndx)
+void magUploadVertexBuffer(UWORD vBuffer, struct MaggieVertex *vtx, UWORD startVtx, UWORD nVerts)
+void magUploadIndexBuffer(UWORD iBuffer, UWORD *indx, UWORD startIndx, UWORD nIndx)
 ```
 
 Buffers should be freed with
@@ -112,12 +112,14 @@ struct MaggieVertex
 ```
 
 There is only 1 texcoord at this point. It may change in the future if someone asks to use more than one texture in the draw..
+The `w` texture coordinate is reserved for projected textures and isn't used yet.
 
 #### 3. Draw with immediate mode
 ```
 void magBegin()
-void magTexCoord(float u, float v)
-void magTexCoord3(float u, float v, float w)
+void magNormal(float x, float y, float z)
+void magTexCoord(int texReg, float u, float v)
+void magTexCoord3(int texReg, float u, float v, float w)
 void magColour(ULONG col)
 void magVertex(float x, float y, float z)
 void magEnd()
@@ -142,6 +144,7 @@ You can set the current texture with
 ```
 magSetTexture(UWORD unit, UWORD texture)
 ```
+Nothing is drawn until a texture is set.
 
 unit is < MAGGIE_MAX_TEXCOORDS.
 
@@ -177,13 +180,13 @@ The colour buffer has to be provided, and the depth buffer is internal
 You set the framebuffer pointer with 
 magSetScreenMemory(APTR frame, UWORD xres, UWORD yres)
 
-Max allowed resolution is 1280x720
+Max allowed resolution is 1920x1080
 
 The format is set with
 ```
 void magSetDrawMode(UWORD flags)
 ```
-Valid modes are
+The flags are in `include/maggie_flags.h`, and are described with `magSetDrawMode` in `MaggieLibrary_API.md`. The basic ones are
 ```
 #define MAG_DRAWMODE_NORMAL		0x0000
 #define MAG_DRAWMODE_DEPTHBUFFER	0x0001
@@ -191,6 +194,7 @@ Valid modes are
 #define MAG_DRAWMODE_32BIT		0x0004
 #define MAG_DRAWMODE_LIGHTING		0x0008
 ```
+plus culling, mipmapping, texgen, blending, clamping, depth-test-only and the affine and per-pixel texture mappings.
 
 There is a reasonable Clear function
 ```
@@ -214,12 +218,17 @@ void magSetViewMatrix(float *view)
 void magSetPerspectiveMatrix(float *perspective)
 ```
 
-The world and view matrices are only used for lighting, so if lighing is not needed the transform can be rolled into any of the three matrices.
+The world matrix is used for lighting and the view matrix for texgen, so if neither is needed the transform can be rolled into any of the three matrices.
 
 Each takes a 4x4 matrix.
 
 #### Lighting
 All lighting is done after the world transform is applied to the vertices. The lights are given in this space ("world space").
+
+There are up to 8 point, directional, spot and ambient lights. Vertex colours and lights are intensities: colours are converted to grey. The lights add up and clamp at full intensity, so keep an ambient light dim, or it hides the others. A spot light's direction points from the lit area back towards the light, the opposite of a directional light's. See `MaggieLibrary_API.md` for the details.
+
+#### Boards without Maggie (V2)
+On a V2 there is no Maggie chipset, and the library draws with the CPU instead, behind the same API. Bilinear filtering and blending aren't emulated there. Programs must call `SetSR(0x800, 0x800)` at startup on a V2, and open their screen mode through Intuition: see `samples/ZBuffer_v2`.
 
 
 Example code is available..
