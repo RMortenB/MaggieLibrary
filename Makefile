@@ -65,6 +65,13 @@ ifdef PROFILE
 CFLAGS += -DPROFILE=$(PROFILE)
 endif
 
+# Boundary the texture DATA is aligned to (not the magTexture header). The chipset is handed
+# GetTextureData(), so this is the alignment it actually sees.
+#   make static TEXTURE_DATA_ALIGN=64
+ifdef TEXTURE_DATA_ALIGN
+CFLAGS += -DTEXTURE_DATA_ALIGN=$(TEXTURE_DATA_ALIGN)
+endif
+
 # Treats the machine as Apollo board n, e.g. 2 runs the V2 path (software spans, two-operand
 # asm) on a V4. Only maggie_funcs.o reads it, and nothing rebuilds on a changed -D, so touch
 # maggie_funcs.c when switching.

@@ -139,7 +139,7 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 	else
 	 	format = MAG_TEXFMT_RGBA;
 
-	int txtrMemSize = GetTextureSize(format, size) + sizeof(magTexture) + 32;
+	int txtrMemSize = GetTextureSize(format, size) + sizeof(magTexture) + TEXTURE_DATA_ALIGN;
 	UBYTE *mem = (UBYTE *)AllocMem(txtrMemSize, MEMF_ANY | MEMF_CLEAR);
 
 	if(!mem)
@@ -148,7 +148,12 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 		return 0xffff;
 	}
 
-	magTexture *texture = (magTexture *)(((ULONG)mem) + 31 & ~31);
+	// Align data[], not the header. The chipset gets GetTextureData(), so aligning the struct
+	// leaves the pointer it actually sees at sizeof(magTexture) past the boundary - which is
+	// what put every texture base at 32 mod 256.
+	ULONG dataAddr = ((ULONG)mem + sizeof(magTexture) + (TEXTURE_DATA_ALIGN - 1))
+					& ~(ULONG)(TEXTURE_DATA_ALIGN - 1);
+	magTexture *texture = (magTexture *)(dataAddr - sizeof(magTexture));
 	texture->texSize = size;
 	texture->mipMaps = 0;
 	texture->allocPtr = mem;

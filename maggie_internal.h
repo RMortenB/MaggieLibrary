@@ -19,6 +19,18 @@
 
 #define SWIZZLE_BOTTOM_BIT 0
 
+// Boundary the texture data - not the magTexture header - is aligned to. The pointer the
+// chipset is given is GetTextureData(), so this is the alignment that actually reaches it.
+// Was effectively 32, which left every base at 32 mod 256.
+//   make static TEXTURE_DATA_ALIGN=64      sweep it without editing the header
+#ifndef TEXTURE_DATA_ALIGN
+#define TEXTURE_DATA_ALIGN 256
+#endif
+
+_Static_assert(TEXTURE_DATA_ALIGN >= 32, "texture data alignment must be at least 32");
+_Static_assert((TEXTURE_DATA_ALIGN & (TEXTURE_DATA_ALIGN - 1)) == 0,
+				"texture data alignment must be a power of two");
+
 /*****************************************************************************/
 
 #define PIXEL_RUN 16
