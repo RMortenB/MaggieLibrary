@@ -7,7 +7,18 @@
 
 #include <cybergraphx/cybergraphics.h>
 
+// -DMAGGIE_STATIC links libmaggie.a instead of opening the resident library, so the binary runs
+// with no maggie.library installed. Same sample either way; see the Makefile's static target.
+#ifdef MAGGIE_STATIC
+#include <proto/Maggie_static.h>
+#define MaggieOpen()		magCreateContext()
+#define MaggieClose(base)	magDeleteContext(base)
+#else
 #include <proto/Maggie.h>
+#define MaggieOpen()		OpenLibrary((UBYTE *)"maggie.library", 0)
+#define MaggieClose(base)	CloseLibrary(base)
+#endif
+
 #include <maggie_vec.h>
 #include <maggie_vertex.h>
 #include <maggie_flags.h>
@@ -35,27 +46,162 @@ static volatile int vblPassed;
 
 /*****************************************************************************/
 
+
+/*****************************************************************************/
+
+// Reads the .dds header rather than assuming what is in the file: allocates for the size the
+// header declares and uploads every mip level the file actually carries. Rejects anything that
+// is not square DXT1, or whose size the library cannot hold.
+//
+// The header is 128 bytes: magic at 0, height at 12, width at 16, mipMapCount at 28, and the
+// pixel format's four-character code at 84 (ddspf sits at 72 within the 124-byte header, which
+// begins at 4). Every field is little-endian, so a straight read on the 68k would be wrong.
+
+static ULONG DDSLong(const UBYTE *p)
+{
+	return (ULONG)p[0] | ((ULONG)p[1] << 8) | ((ULONG)p[2] << 16) | ((ULONG)p[3] << 24);
+}
+
+// DXT1 is 8 bytes per 4x4 block, and a level smaller than one block still occupies one.
+static ULONG DXT1LevelBytes(ULONG dim)
+{
+	ULONG blocks = (dim < 4) ? 1 : (dim / 4) * (dim / 4);
+
+	return blocks * 8;
+}
+
 UWORD LoadTexture(const char *filename)
 {
-	UBYTE *data = NULL;
-	FILE *fp = fopen(filename, "rb");
+	UBYTE header[128];
+	UBYTE *data;
+	FILE *fp;
+	ULONG width, height, mips, payload, off;
+	int texSize, lvl, lowest, uploaded;
+	UWORD txtr;
+	long size;
+
+	fp = fopen(filename, "rb");
+
 	if(!fp)
+	{
+		printf("%s: cannot open\n", filename);
 		return 0xffff;
+	}
 
 	fseek(fp, 0, SEEK_END);
-	int size = ftell(fp);
-	fseek(fp, 128, SEEK_SET);
+	size = ftell(fp);
+	fseek(fp, 0, SEEK_SET);
 
-	data = AllocMem(size - 128, MEMF_ANY);
-	fread(data, 1, size - 128, fp);
+	if(size < 128 || fread(header, 1, 128, fp) != 128)
+	{
+		printf("%s: shorter than a .dds header\n", filename);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	// Compare the four-character codes as bytes, which needs no endian swap.
+	if(header[0] != 'D' || header[1] != 'D' || header[2] != 'S' || header[3] != ' ')
+	{
+		printf("%s: not a .dds\n", filename);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	if(header[84] != 'D' || header[85] != 'X' || header[86] != 'T' || header[87] != '1')
+	{
+		printf("%s: fourCC is %c%c%c%c, only DXT1 is supported\n", filename,
+				header[84], header[85], header[86], header[87]);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	height = DDSLong(header + 12);
+	width = DDSLong(header + 16);
+	mips = DDSLong(header + 28);
+
+	if(width != height)
+	{
+		printf("%s: %ldx%ld is not square\n", filename, (long)width, (long)height);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	// magAllocateTexture and magUploadTexture both take log2 of the dimension, and the library
+	// holds 32x32 up to 1024x1024 - see GetTextureSize.
+	for(texSize = 5; texSize <= 10; ++texSize)
+	{
+		if(width == (1UL << texSize))
+			break;
+	}
+
+	if(texSize > 10)
+	{
+		printf("%s: %ld is not a power of two between 32 and 1024\n", filename, (long)width);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	if(mips < 1)
+		mips = 1;
+
+	payload = (ULONG)size - 128;
+	data = AllocMem(payload, MEMF_ANY);
+
+	if(!data)
+	{
+		printf("%s: cannot allocate %ld bytes\n", filename, (long)payload);
+		fclose(fp);
+		return 0xffff;
+	}
+
+	fread(data, 1, payload, fp);
 	fclose(fp);
 
-	UWORD txtr = magAllocateTexture(8);
-	magUploadTexture(txtr, 8, data, 0);
-	FreeMem(data, size - 128);
+	txtr = magAllocateTexture(texSize);
+
+	if(txtr == 0xffff)
+	{
+		printf("%s: magAllocateTexture(%ld) failed\n", filename, (long)texSize);
+		FreeMem(data, payload);
+		return 0xffff;
+	}
+
+	// The library reserves texSize down to level 5 and refuses anything below it, so stop at
+	// whichever of that floor and the file's own chain comes first.
+	lowest = texSize - (int)mips + 1;
+
+	if(lowest < 5)
+		lowest = 5;
+
+	off = 0;
+	uploaded = 0;
+
+	for(lvl = texSize; lvl >= lowest; --lvl)
+	{
+		ULONG bytes = DXT1LevelBytes(1UL << lvl);
+
+		if(off + bytes > payload)
+			break;
+
+		magUploadTexture(txtr, lvl, data + off, MAG_TEXFMT_DXT1);
+		off += bytes;
+		uploaded++;
+	}
+
+	FreeMem(data, payload);
+
+	printf("%s: %ldx%ld DXT1, %ld levels in file, uploaded %d (%ld..%d)\n", filename,
+			(long)width, (long)height, (long)mips, uploaded, (long)texSize, lvl + 1);
+
+	// Levels the library reserved but the file did not supply stay as the allocator left them,
+	// which in DXT1 decodes to black - so say so rather than let it look like a mapping fault.
+	if(lvl + 1 > 5)
+		printf("%s: levels %d..5 are unfilled and will render black if selected\n",
+				filename, lvl);
 
 	return txtr;
 }
+
 /*****************************************************************************/
 
 static struct MaggieVertex CubeVertices[6 * 4] = 
@@ -117,7 +263,7 @@ int main(int argc, char *argv[])
 
 	SetSR(0x800, 0x800);
 
-	MaggieBase = OpenLibrary((UBYTE *)"maggie.library", 0);
+	MaggieBase = MaggieOpen();
 
 	if(!MaggieBase)
 	{
@@ -130,7 +276,7 @@ int main(int argc, char *argv[])
 	if(!CyberGfxBase)
 	{
 		printf("Can't open cybergraphics.library\n");
-		CloseLibrary(MaggieBase);
+		MaggieClose(MaggieBase);
 		return 0;
 	}
 
@@ -139,7 +285,9 @@ int main(int argc, char *argv[])
 
 	mat4_perspective(&perspective, 60.0f, 288.0f / (float)512, 0.1f, 50.0f);
 
-	txtr = LoadTexture("TestTexture.dds");
+	// Any square power-of-two DXT1 .dds the loader accepts: pass one on the command line to
+	// swap textures without a rebuild. argv[1] only - later arguments are ignored.
+	txtr = LoadTexture((argc > 1) ? argv[1] : "texture_swim.dds");
 
 	vBuffer = magAllocateVertexBuffer(6 * 4);
 	iBuffer = magAllocateIndexBuffer(6 * 5 - 1);
@@ -176,7 +324,7 @@ int main(int argc, char *argv[])
 		magFreeVertexBuffer(vBuffer);
 		magFreeIndexBuffer(iBuffer);
 		CloseLibrary(CyberGfxBase);
-		CloseLibrary(MaggieBase);
+		MaggieClose(MaggieBase);
 		return 0;
 	}
 	int running = 1;
@@ -191,7 +339,6 @@ int main(int argc, char *argv[])
 	while(running && scrPixels)
 	{
 		int msgClass = 0;
-		Wait(1 << win->UserPort->mp_SigBit);
 		struct IntuiMessage *msg;
 		while(msg = (struct IntuiMessage *)GetMsg(win->UserPort))
 		{
@@ -250,6 +397,7 @@ int main(int argc, char *argv[])
 		magSetLightColour(0, 0x00ffffff);
 		magSetLightAttenuation(0, 90.0f);
 		magSetLightType(0, MAG_LIGHT_POINT);
+		magSetRGB(0x00ffffff);
 
 		magSetLightColour(1, 0x00101010);
 		magSetLightType(1, MAG_LIGHT_AMBIENT);
@@ -273,7 +421,7 @@ int main(int argc, char *argv[])
 	magFreeIndexBuffer(iBuffer);
 
 	CloseLibrary(CyberGfxBase);
-	CloseLibrary(MaggieBase);
+	MaggieClose(MaggieBase);
 
 	return 0;
 }
