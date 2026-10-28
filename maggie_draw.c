@@ -56,10 +56,16 @@ static void SetupSoft(MaggieBase *lib)
 	lib->mipPerPixel = 0;
 
 	// Each run picks its level from its texel step, as the chipset does; 32x32 has no chain, the same rule as SetupHW.
+	// The level pointers depend only on the texture and its mip range, so they are rebuilt only when one of those changes.
 	UWORD size = lib->soft.texSize;
-	lib->soft.mipMax = ((lib->drawMode & MAG_DRAWMODE_MIPMAP) && size > 5) ? size - 5 : 0;
-	for(int level = 0; level <= lib->soft.mipMax; ++level)
-		lib->soft.mip[level] = lib->soft.texture + GetTextureMipMapOffset(MAG_TEXFMT_RGBA, size, size - level);
+	UWORD mipMax = ((lib->drawMode & MAG_DRAWMODE_MIPMAP) && size > 5) ? size - 5 : 0;
+	if(lib->soft.mip[0] != lib->soft.texture || lib->soft.mipSize != size || lib->soft.mipMax != mipMax)
+	{
+		lib->soft.mipMax = mipMax;
+		lib->soft.mipSize = size;
+		for(int level = 0; level <= mipMax; ++level)
+			lib->soft.mip[level] = lib->soft.texture + GetTextureMipMapOffset(MAG_TEXFMT_RGBA, size, size - level);
+	}
 }
 
 /*****************************************************************************/

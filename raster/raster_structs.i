@@ -36,7 +36,7 @@
 		ULONG SSt_lightRGBA
 		STRUCT SSt_lightVec,8
 		UWORD SSt_mipMax
-		UWORD SSt_pad
+		UWORD SSt_mipSize
 		STRUCT SSt_mip,24
 		LONG SSt_Size
 

@@ -159,7 +159,7 @@ typedef struct
 	ULONG lightRGBA;
 	UWORD lightVec[4];				// lightRGBA's R, G, B plus one, then 1: the second pmul88 in raster/raster_soft_run.inc
 	UWORD mipMax;					// levels below the top that a run may pick, 0 without MAG_DRAWMODE_MIPMAP
-	UWORD pad;
+	UWORD mipSize;					// the texSize mip[] was built for, so SetupSoft can tell when to rebuild it
 	const UBYTE *mip[6];			// each level's texels, mip[0] being the top
 } SoftState;
 
