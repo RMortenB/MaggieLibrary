@@ -142,7 +142,7 @@ void magSetIndexBuffer(REG(d0, WORD iBuffer), REG(a6, MaggieBase *lib))
 
 ULONG ColourTo16Bit(ULONG colour)
 {
-	return ((colour >> 8) & 0xf800) | ((colour >> 1) & 0x07e0)  | ((colour >> 3) & 0x001f);
+	return ((colour >> 8) & 0xf800) | ((colour >> 5) & 0x07e0)  | ((colour >> 3) & 0x001f);
 }
 
 /*****************************************************************************/
@@ -278,9 +278,9 @@ void magUploadVertexNormals(REG(d0, UWORD vBuffer), REG(a0, vec3 *norm), REG(d1,
 
 	for(int i = 0; i < nVerts; ++i)
 	{
-		mem->normals[startVtx + i].x = (UWORD)(norm[i].x * 256.0f);
-		mem->normals[startVtx + i].y = (UWORD)(norm[i].y * 256.0f);
-		mem->normals[startVtx + i].z = (UWORD)(norm[i].z * 256.0f);
+		mem->normals[startVtx + i].x = (WORD)(norm[i].x * 256.0f);
+		mem->normals[startVtx + i].y = (WORD)(norm[i].y * 256.0f);
+		mem->normals[startVtx + i].z = (WORD)(norm[i].z * 256.0f);
 	}
 }
 
@@ -687,7 +687,9 @@ void magVertex(REG(fp0, float x), REG(fp1, float y), REG(fp2, float z), REG(a6, 
 	vbMem->normals[lib->nIModeVtx] = CompressNormal(&lib->ImmVtx.normal);
 	vbMem->uvs[lib->nIModeVtx].u = lib->ImmVtx.tex[0].u * 256.0f * 65536.0f;
 	vbMem->uvs[lib->nIModeVtx].v = lib->ImmVtx.tex[0].v * 256.0f * 65536.0f;
-	vbMem->colours[lib->nIModeVtx] = RGBToGrayScale(lib->ImmVtx.colour);
+	UWORD gray = RGBToGrayScale(lib->ImmVtx.colour);
+	vbMem->colours[lib->nIModeVtx] = gray | (gray << 8);
+	vbMem->transVerts[lib->nIModeVtx].colour = gray | (gray << 8);
 	lib->nIModeVtx++;
 }
 

@@ -112,6 +112,10 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 {
 	UWORD txtr = 0xffff;
 
+	// Only 32x32 to 1024x1024 have a layout.
+	if(size < 5 || size > 10)
+		return 0xffff;
+
 	struct ExecBase *SysBase = lib->sysBase;
 
 	ObtainSemaphore(&lib->lock);
