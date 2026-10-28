@@ -214,6 +214,13 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 	lib->dirtyMatrix = 0;
 
 	lib->depthBuffer = AllocMem(MAGGIE_MAX_XRES * MAGGIE_MAX_YRES * sizeof(UWORD), MEMF_ANY | MEMF_CLEAR);
+	if(!lib->depthBuffer)
+	{
+		// A failed init frees its own base, so OpenLibrary fails cleanly.
+		CloseLibrary((struct Library *)lib->gfxBase);
+		FreeMem((UBYTE *)lib - lib->lib.lib_NegSize, lib->lib.lib_NegSize + lib->lib.lib_PosSize);
+		return NULL;
+	}
 
 	return lib;
 }

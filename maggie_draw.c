@@ -162,7 +162,7 @@ static void SetupHW(MaggieBase *lib)
 
 static int CanDraw(MaggieBase *lib, int needVB, int needIB)
 {
-	if(lib->txtrIndex == 0xffff || !lib->textures[lib->txtrIndex])
+	if((ULONG)lib->txtrIndex >= MAX_TEXTURES || !lib->textures[lib->txtrIndex])
 		return 0;
 	if(needVB && ((ULONG)lib->vBuffer >= MAX_VERTEX_BUFFERS || !lib->vertexBuffers[lib->vBuffer]))
 		return 0;
@@ -1014,14 +1014,16 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 
 void magDrawLinearSpan(REG(a0, struct SpanPosition *start), REG(a1, struct SpanPosition *end), REG(a6, MaggieBase *lib))
 {
-	SetupHW(lib);
+	if(CanDraw(lib, 0, 0))
+		SetupHW(lib);
 }
 
 /*****************************************************************************/
 
 void magDrawSpan(REG(a0, struct MaggieClippedVertex *start), REG(a1, struct MaggieClippedVertex *end), REG(a6, MaggieBase *lib))
 {
-	SetupHW(lib);
+	if(CanDraw(lib, 0, 0))
+		SetupHW(lib);
 }
 
 /*****************************************************************************/

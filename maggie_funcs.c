@@ -44,6 +44,8 @@ VertexBufferMemory *CreateVertexBufferMemory(UWORD nVerts, MaggieBase *lib)
 	struct ExecBase *SysBase = lib->sysBase;
 
 	BYTE *ptr = (BYTE *)AllocMem(memSize, MEMF_ANY | MEMF_CLEAR);
+	if(!ptr)
+		return NULL;
 
 	VertexBufferMemory *vbMem = (VertexBufferMemory *)ptr;
 	ptr += sizeof(VertexBufferMemory);
@@ -199,6 +201,8 @@ UWORD magAllocateVertexBuffer(REG(d0, UWORD nVerts), REG(a6, MaggieBase *lib))
 		return 0xffff;
 
 	lib->vertexBuffers[vBuffer] = CreateVertexBufferMemory(nVerts, lib);
+	if(!lib->vertexBuffers[vBuffer])
+		return 0xffff;
 	return vBuffer;
 }
 
@@ -250,8 +254,8 @@ ULONG *GetVertexColours(UWORD vBuffer, MaggieBase *lib)
 
 void magUploadVertexPositions(REG(d0, UWORD vBuffer), REG(a0, vec3 *pos), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!mem || startVtx >= mem->nVerts)
 		return;
 	if(startVtx + nVerts > mem->nVerts)
 	{
@@ -266,8 +270,8 @@ void magUploadVertexPositions(REG(d0, UWORD vBuffer), REG(a0, vec3 *pos), REG(d1
 
 void magUploadVertexNormals(REG(d0, UWORD vBuffer), REG(a0, vec3 *norm), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!mem || startVtx >= mem->nVerts)
 		return;
 	if(startVtx + nVerts > mem->nVerts)
 	{
@@ -288,8 +292,8 @@ void magUploadVertexNormals(REG(d0, UWORD vBuffer), REG(a0, vec3 *norm), REG(d1,
 
 void magUploadVertexTexCoords2(REG(d0, UWORD vBuffer), REG(a0, vec2 *uvs), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!mem || startVtx >= mem->nVerts)
 		return;
 	if(startVtx + nVerts > mem->nVerts)
 	{
@@ -311,8 +315,8 @@ void magUploadVertexTexCoords2(REG(d0, UWORD vBuffer), REG(a0, vec2 *uvs), REG(d
 
 void magUploadVertexTexCoords3(REG(d0, UWORD vBuffer), REG(a0, vec3 *uvs), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!mem || startVtx >= mem->nVerts)
 		return;
 	if(startVtx + nVerts > mem->nVerts)
 	{
@@ -333,8 +337,8 @@ void magUploadVertexTexCoords3(REG(d0, UWORD vBuffer), REG(a0, vec3 *uvs), REG(d
 
 void magUploadVertexColours(REG(d0, UWORD vBuffer), REG(a0, ULONG *colours), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!mem || startVtx >= mem->nVerts)
 		return;
 	if(startVtx + nVerts > mem->nVerts)
 	{
@@ -364,8 +368,8 @@ static MaggieNormal CompressNormal(vec3 *normal)
 
 void magUploadVertexBuffer(REG(d0, UWORD vBuffer), REG(a0, struct MaggieVertex *vtx), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *vbMem = lib->vertexBuffers[vBuffer];
-	if(!vbMem)
+	VertexBufferMemory *vbMem = vBuffer < MAX_VERTEX_BUFFERS ? lib->vertexBuffers[vBuffer] : NULL;
+	if(!vbMem || startVtx >= vbMem->nVerts)
 		return;
 
 	if(startVtx + nVerts > vbMem->nVerts)
@@ -450,6 +454,11 @@ UWORD magAllocateIndexBuffer(REG(d0, UWORD nIndx), REG(a6, MaggieBase *lib))
 		return 0xffff;
 
 	ULONG *mem = (ULONG *)AllocMem(sizeof(UWORD) * nIndx + sizeof(ULONG) * 2, MEMF_ANY | MEMF_CLEAR);
+	if(!mem)
+	{
+		lib->indexBuffers[iBuffer] = NULL;
+		return 0xffff;
+	}
 	mem[0] = nIndx;
 	mem[1] = sizeof(UWORD) * nIndx + sizeof(ULONG) * 2;
 	lib->indexBuffers[iBuffer] = mem;
@@ -461,11 +470,8 @@ UWORD magAllocateIndexBuffer(REG(d0, UWORD nIndx), REG(a6, MaggieBase *lib))
 
 void magUploadIndexBuffer(REG(d0, UWORD iBuffer), REG(a0, UWORD *indx), REG(d1, UWORD startIndx), REG(d2, UWORD nIndx), REG(a6, MaggieBase *lib))
 {
-	ULONG *mem = lib->indexBuffers[iBuffer];
-	if(!mem)
-		return;
-
-	if(startIndx >= mem[0])
+	ULONG *mem = iBuffer < MAX_INDEX_BUFFERS ? lib->indexBuffers[iBuffer] : NULL;
+	if(!mem || startIndx >= mem[0])
 		return;
 	if(startIndx + nIndx > mem[0])
 	{
@@ -708,6 +714,8 @@ void magNormal(REG(fp0, float x), REG(fp1, float y), REG(fp2, float z), REG(a6, 
 
 void magTexCoord(REG(d0, UWORD texReg), REG(fp0, float u), REG(fp1, float v), REG(a6, MaggieBase *lib))
 {
+	if(texReg >= MAGGIE_MAX_TEXCOORDS)
+		return;
 	lib->ImmVtx.tex[texReg].u = u;
 	lib->ImmVtx.tex[texReg].v = v;
 	lib->ImmVtx.tex[texReg].w = 1.0f;
@@ -717,6 +725,8 @@ void magTexCoord(REG(d0, UWORD texReg), REG(fp0, float u), REG(fp1, float v), RE
 
 void magTexCoord3(REG(d0, UWORD texReg), REG(fp0, float u), REG(fp1, float v), REG(fp2, float w), REG(a6, MaggieBase *lib))
 {
+	if(texReg >= MAGGIE_MAX_TEXCOORDS)
+		return;
 	lib->ImmVtx.tex[texReg].u = u;
 	lib->ImmVtx.tex[texReg].v = v;
 	lib->ImmVtx.tex[texReg].w = w;
