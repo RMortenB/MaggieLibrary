@@ -56,6 +56,10 @@ struct Library *CyberGfxBase = NULL;	// initialised, so libnix links no auto-ope
 // The screen mode comes from an Intuition screen, which works on the V2 as well; frames are swapped through SAGA_ChunkyData.
 static volatile ULONG *SAGA_ChunkyDataRead = (ULONG *)0xdfe1ec;
 static volatile ULONG *SAGA_ChunkyData = (ULONG *)0xdff1ec;
+// Mouse in port 0: counters in JOY0DAT, left button CIAA PRA bit 6, right button POTGOR bit 10 (both active low).
+static volatile UWORD *JOY0DAT = (UWORD *)0xdff00a;
+static volatile UWORD *POTGOR = (UWORD *)0xdff016;
+static volatile UBYTE *CIAA_PRA = (UBYTE *)0xbfe001;
 
 uint32_t GetClocks(void);
 
@@ -296,7 +300,7 @@ int main(int argc, char *argv[])
 	float camYaw = 0.0f;
 	float camPitch = atan2f(camPos.y, camPos.z);
 	float camDist = sqrtf(camPos.y * camPos.y + camPos.z * camPos.z);
-	ULONG prevPort = ReadJoyPort(0);
+	UWORD prevMouse = *JOY0DAT;
 
 	// Intuition would act on the buttons too (the right one opens its menus), so take the system over while the loop runs.
 	SystemControl(SCON_TakeOverSys, TRUE, TAG_END);
@@ -317,14 +321,17 @@ int main(int argc, char *argv[])
 #endif
 	{
 #ifndef CAPTURE
-		ULONG port = ReadJoyPort(0);
-		if((port & JPF_BUTTON_RED) && (port & JPF_BUTTON_BLUE))
+		// Read the registers, not lowlevel: ApolloOS's ReadJoyPort types the V4's mouse as a joystick and gives no counters.
+		int leftButton = !(*CIAA_PRA & 0x40);
+		int rightButton = !(*POTGOR & 0x0400);
+		if(leftButton && rightButton)
 			break;
-		// The mouse counters are 8-bit and wrap, so a delta is the signed byte difference.
-		int dx = (BYTE)((port & JP_MHORZ_MASK) - (prevPort & JP_MHORZ_MASK));
-		int dy = (BYTE)(((port & JP_MVERT_MASK) >> 8) - ((prevPort & JP_MVERT_MASK) >> 8));
-		prevPort = port;
-		if(port & JPF_BUTTON_RED)
+		// The counters are 8-bit and wrap, so a delta is the signed byte difference.
+		UWORD mouse = *JOY0DAT;
+		int dx = (BYTE)((mouse & 0xff) - (prevMouse & 0xff));
+		int dy = (BYTE)((mouse >> 8) - (prevMouse >> 8));
+		prevMouse = mouse;
+		if(leftButton)
 		{
 			camYaw -= dx * 0.01f;
 			camPitch += dy * 0.01f;
@@ -333,7 +340,7 @@ int main(int argc, char *argv[])
 			if(camPitch < -1.5f)
 				camPitch = -1.5f;
 		}
-		else if(port & JPF_BUTTON_BLUE)
+		else if(rightButton)
 		{
 			camDist += dy * 0.02f;
 			if(camDist < 1.5f)
