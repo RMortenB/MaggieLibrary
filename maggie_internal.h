@@ -491,7 +491,15 @@ void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct M
 
 /*****************************************************************************/
 
-ULONG RGBToGrayScale(ULONG rgb);
+// 0.299 R + 0.587 G + 0.114 B, truncated, in integers. n / 1000 is computed as ((n >> 3) * 33555) >> 22, which is exact for every n up to 255000 (all 2^24 colours checked),
+// so the result is floor(n / 1000). The float version gave one less for the 3345 colours where n is an exact multiple of 1000 and the products round down
+// (0x040056: 10 instead of 11); measured on a V4SA, core 12846.
+static inline ULONG RGBToGrayScale(ULONG rgb)
+{
+	ULONG n = ((rgb >> 16) & 0xff) * 299 + ((rgb >> 8) & 0xff) * 587 + (rgb & 0xff) * 114;
+
+	return ((n >> 3) * 33555) >> 22;
+}
 
 /*****************************************************************************/
 
