@@ -1,7 +1,9 @@
 #include "maggie_internal.h"
 
 // data[] is at a fixed 32 bytes so the aligned allocation in magAllocateTexture keeps the texture data itself 32-byte aligned; adding a field must not move it.
+#ifndef MAGGIE_HOST_TEST
 _Static_assert(__builtin_offsetof(magTexture, data) == 32, "magTexture::alignmentPadding no longer pads data[] to 32");
+#endif
 
 /*****************************************************************************/
 
@@ -152,7 +154,7 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 	texture->texSize = size;
 	texture->mipMaps = 0;
 	texture->allocPtr = mem;
-	texture->format = MAG_TEXFMT_DXT1;
+	texture->format = format;
 	texture->memSize = txtrMemSize;
 	lib->textures[txtr] = texture;
 
@@ -164,7 +166,7 @@ UWORD magAllocateTexture(REG(d0, UWORD size), REG(a6, MaggieBase *lib))
 void magUploadTexture(REG(d0, UWORD txtr), REG(d1, UWORD mipmap), REG(a0, APTR data), REG(d2, UWORD format), REG(a6, MaggieBase *lib))
 {
 	magTexture *texture = lib->textures[txtr];
-	if(!texture)
+	if(!magHeapBlockLive(texture))
 		return;
 
 	if(mipmap > texture->texSize)
@@ -247,8 +249,12 @@ void magFreeTexture(REG(d0, UWORD txtr), REG(a6, MaggieBase *lib))
 
 	magTexture *texture = lib->textures[txtr];
 
-	if(!texture)
+	if(!magHeapBlockLive(texture))
+	{
+		if(texture == (magTexture *)1)
+			lib->textures[txtr] = NULL;
 		return;
+	}
 
 	struct ExecBase *SysBase = lib->sysBase;
 

@@ -93,7 +93,7 @@ void magDeleteContext(struct Library *base)
 	for(int i = 0; i < MAX_VERTEX_BUFFERS; ++i)
 	{
 		VertexBufferMemory *vbMem = lib->vertexBuffers[i];
-		if(vbMem)
+		if(magHeapBlockLive(vbMem))
 		{
 			FreeMem(vbMem, vbMem->memSize);
 		}
@@ -102,7 +102,7 @@ void magDeleteContext(struct Library *base)
 	for(int i = 0; i < MAX_INDEX_BUFFERS; ++i)
 	{
 		ULONG *mem = lib->indexBuffers[i];
-		if(mem)
+		if(magHeapBlockLive(mem))
 		{
 			FreeMem(mem, mem[1]);
 		}
@@ -111,7 +111,7 @@ void magDeleteContext(struct Library *base)
 	for(int i = 0; i < MAX_TEXTURES; ++i)
 	{
 		magTexture *texture = lib->textures[i];
-		if(texture)
+		if(magHeapBlockLive(texture))
 		{
 			FreeMem(texture->allocPtr, texture->memSize);
 		}

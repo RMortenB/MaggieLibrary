@@ -34,7 +34,55 @@
 
 /*****************************************************************************/
 
+#ifdef MAGGIE_HOST_TEST
+#define REG(a,v) v
+#else
 #define REG(a,v) v __asm(#a)
+#endif
+
+static inline UWORD magRangeCount(UWORD start, UWORD count, UWORD capacity)
+{
+	if(start >= capacity || count == 0)
+		return 0;
+	if((unsigned)start + (unsigned)count > (unsigned)capacity)
+		return (UWORD)(capacity - start);
+	return count;
+}
+
+static inline int magVertexIndexVisible(int index, UWORD start, UWORD count, UWORD capacity)
+{
+	if(index < 0 || (unsigned)index >= (unsigned)capacity)
+		return 0;
+	if((unsigned)index < (unsigned)start)
+		return 0;
+	return (unsigned)index < (unsigned)start + (unsigned)count;
+}
+
+static inline int magTriangleWindowFits(int position, int count)
+{
+	return position >= 0 && count - position >= 3;
+}
+
+static inline int magReadIndexedTriangle(const UWORD *indices, int position, int nIndx, UWORD startVtx, UWORD nVerts, UWORD capacity, int *i0, int *i1, int *i2)
+{
+	if(!magTriangleWindowFits(position, nIndx))
+		return -1;
+	*i0 = indices[position + 0];
+	*i1 = indices[position + 1];
+	*i2 = indices[position + 2];
+	if(!magVertexIndexVisible(*i0, startVtx, nVerts, capacity) ||
+		!magVertexIndexVisible(*i1, startVtx, nVerts, capacity) ||
+		!magVertexIndexVisible(*i2, startVtx, nVerts, capacity))
+		return 0;
+	return 1;
+}
+
+static inline int magPolygonIndexUsable(int index, UWORD start, UWORD count, UWORD capacity)
+{
+	if((unsigned)index == 0xffff)
+		return 0;
+	return magVertexIndexVisible(index, start, count, capacity);
+}
 
 /*****************************************************************************/
 
@@ -120,6 +168,16 @@ typedef struct MaggieBase MaggieBase;
 
 // Per-batch bound rasterizer entry points, resolved once per magDraw* call from drawMode.
 
+#ifdef MAGGIE_HOST_TEST
+typedef void (*magDrawLineFunc)(void *edge,
+				const struct MaggieTransVertex *v0,
+				const struct MaggieTransVertex *v1,
+				float corrFactor,
+				float preStep0,
+				int lineLen);
+
+typedef void (*magScanFunc)(int ymin, int ymax, MaggieBase *lib);
+#else
 typedef void (*magDrawLineFunc)(void *edge __asm("a0"),
 				const struct MaggieTransVertex *v0 __asm("a1"),
 				const struct MaggieTransVertex *v1 __asm("a2"),
@@ -128,6 +186,7 @@ typedef void (*magDrawLineFunc)(void *edge __asm("a0"),
 				int lineLen __asm("d0"));
 
 typedef void (*magScanFunc)(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+#endif
 
 /*****************************************************************************/
 
@@ -492,6 +551,7 @@ void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct M
 /*****************************************************************************/
 
 ULONG RGBToGrayScale(ULONG rgb);
+int magHeapBlockLive(const void *ptr);
 
 /*****************************************************************************/
 
@@ -521,7 +581,11 @@ void LightBuffer(VertexBufferMemory *src, int startIndex, int nVerts, MaggieBase
 /*****************************************************************************/
 // Asm functions
 
+#ifdef MAGGIE_HOST_TEST
+void magFastClear(void *buffer, ULONG nBytes, ULONG data);
+#else
 void magFastClear(void *buffer __asm("a0"), ULONG nBytes __asm("d0"), ULONG data __asm("d1"));
+#endif
 
 /*****************************************************************************/
 
@@ -557,6 +621,16 @@ void SelectScanFunctions(MaggieBase *lib);
 
 // Per-triangle setup in maggie_setuptri.s: backface cull, screen-y span and the five attribute gradients.
 // Returns 0 to skip the triangle (backfacing, zero scanlines tall, or wholly outside the scissor), else nonzero with lib->gradients and the scissor-clamped primMinY / primMaxY set.
+#ifdef MAGGIE_HOST_TEST
+ULONG MaggieSetupTri(struct MaggieTransVertex *v0,
+				struct MaggieTransVertex *v1,
+				struct MaggieTransVertex *v2,
+				MaggieBase *lib);
+ULONG MaggieSetupPoly(struct MaggieTransVertex *vtx,
+				const UWORD *indx,
+				int n,
+				MaggieBase *lib);
+#else
 ULONG MaggieSetupTri(struct MaggieTransVertex *v0 __asm("a0"),
 				struct MaggieTransVertex *v1 __asm("a1"),
 				struct MaggieTransVertex *v2 __asm("a2"),
@@ -567,6 +641,7 @@ ULONG MaggieSetupPoly(struct MaggieTransVertex *vtx __asm("a0"),
 				const UWORD *indx __asm("a1"),
 				int n __asm("d0"),
 				MaggieBase *lib __asm("a6"));
+#endif
 
 /*****************************************************************************/
 
@@ -586,11 +661,20 @@ ULONG MaggieSetupPoly(struct MaggieTransVertex *vtx __asm("a0"),
 				float preStep0 __asm("fp1"), \
 				int lineLen __asm("d0"))
 
+#ifndef MAGGIE_HOST_TEST
 EDGE_WALKER(DrawEdgeLeftWZ);
 EDGE_WALKER(DrawEdgeLeftW);
 EDGE_WALKER(DrawEdgeLeftZ);
 EDGE_WALKER(DrawEdgeLeft);
 EDGE_WALKER(DrawEdgeRightI);
 EDGE_WALKER(DrawEdgeRight);
+#else
+void DrawEdgeLeftWZ(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+void DrawEdgeLeftW(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+void DrawEdgeLeftZ(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+void DrawEdgeLeft(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+void DrawEdgeRightI(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+void DrawEdgeRight(void *edge, const struct MaggieTransVertex *v0, const struct MaggieTransVertex *v1, float corrFactor, float preStep0, int lineLen);
+#endif
 
 #endif // MAGGIE_INTERNAL_H_INCLUDED

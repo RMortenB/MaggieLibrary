@@ -570,8 +570,15 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	UWORD *indexBuffer = GetIBIndices(lib->indexBuffers[lib->iBuffer]) + startIndx;
+	ULONG *indexMem = lib->indexBuffers[lib->iBuffer];
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+	if(!magHeapBlockLive(indexMem) || !magHeapBlockLive(vbMem))
+		return;
+	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
+	nIndx = magRangeCount(startIndx, nIndx, GetIBNumIndices(indexMem));
+	if(nVerts == 0 || nIndx == 0)
+		return;
+	UWORD *indexBuffer = GetIBIndices(indexMem) + startIndx;
 	TransformVertexPositions(&vbMem->transVerts[startVtx], &vbMem->positions[startVtx], nVerts, lib);
 
 	int clipRes = ComputeClipCodes(&vbMem->clipCodes[startVtx], &vbMem->transVerts[startVtx], nVerts);
@@ -610,9 +617,12 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 		NormaliseClippedVertexBuffer(&transVerts[startVtx], nVerts, lib);
 		for(int i = 0; i < nIndx; i += 3)
 		{
-			int i0 = indexBuffer[i + 0];
-			int i1 = indexBuffer[i + 1];
-			int i2 = indexBuffer[i + 2];
+			int i0, i1, i2;
+			int triangle = magReadIndexedTriangle(indexBuffer, i, nIndx, startVtx, nVerts, vbMem->nVerts, &i0, &i1, &i2);
+			if(triangle < 0)
+				break;
+			if(triangle == 0)
+				continue;
 #if 1
 # if PROFILE
 //			ULONG distStart = GetClocks();
@@ -644,9 +654,12 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 	{
 		for(int i = 0; i < nIndx; i += 3)
 		{
-			int i0 = indexBuffer[i + 0];
-			int i1 = indexBuffer[i + 1];
-			int i2 = indexBuffer[i + 2];
+			int i0, i1, i2;
+			int triangle = magReadIndexedTriangle(indexBuffer, i, nIndx, startVtx, nVerts, vbMem->nVerts, &i0, &i1, &i2);
+			if(triangle < 0)
+				break;
+			if(triangle == 0)
+				continue;
 
 			if(!(vbMem->clipCodes[i0] & vbMem->clipCodes[i1] & vbMem->clipCodes[i2]))
 			{
@@ -687,9 +700,15 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	UWORD *indexBuffer = GetIBIndices(lib->indexBuffers[lib->iBuffer]) + startIndx;
-
+	ULONG *indexMem = lib->indexBuffers[lib->iBuffer];
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+	if(!magHeapBlockLive(indexMem) || !magHeapBlockLive(vbMem))
+		return;
+	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
+	nIndx = magRangeCount(startIndx, nIndx, GetIBNumIndices(indexMem));
+	if(nVerts == 0 || nIndx == 0)
+		return;
+	UWORD *indexBuffer = GetIBIndices(indexMem) + startIndx;
 
 	struct MaggieTransVertex *transVtx = vbMem->transVerts;
 	UBYTE *clipCodes = vbMem->clipCodes;
@@ -732,7 +751,7 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 			int nPolyVerts = 0;
 			for(int i = indxPos; i < nIndx; ++i)
 			{
-				if(indexBuffer[i] == 0xffff)
+				if(!magPolygonIndexUsable(indexBuffer[i], startVtx, nVerts, vbMem->nVerts))
 					break;
 
 				nPolyVerts++;
@@ -755,7 +774,7 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 			int nPolyVerts = 0;
 			for(int i = indxPos; i < nIndx; ++i)
 			{
-				if(indexBuffer[i] == 0xffff)
+				if(!magPolygonIndexUsable(indexBuffer[i], startVtx, nVerts, vbMem->nVerts))
 				{
 					break;
 				}
