@@ -45,11 +45,18 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 	static struct MaggieTransVertex tmpPoly1[MAG_MAX_POLYSIZE + 6];
 	const struct MaggieTransVertex *inBuffer = verts;
 	struct MaggieTransVertex *outBuffer = tmpPoly1;
-	int prevVertex = nVerts - 1;
+	int prevVertex;
 	const struct MaggieTransVertex *vLast;
+	int lastOut;
+	int nOutput;
+
+	if(!magPolygonSizeAllowed(nVerts))
+		return 0;
+
+	prevVertex = nVerts - 1;
 	vLast = &inBuffer[prevVertex];
-	int lastOut = -vLast->pos.w > vLast->pos.x;
-	int nOutput = 0;
+	lastOut = -vLast->pos.w > vLast->pos.x;
+	nOutput = 0;
 
 	for(int i = 0; i < nVerts; ++i)
 	{
@@ -62,10 +69,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = (v0->pos.w + v0->pos.x) / (v0->pos.x - v1->pos.x + v0->pos.w - v1->pos.w);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;
@@ -93,10 +104,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = (v0->pos.w - v0->pos.x) / (v1->pos.x - v0->pos.x - v1->pos.w + v0->pos.w);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;
@@ -124,10 +139,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = (v0->pos.w + v0->pos.y) / (v0->pos.y - v1->pos.y + v0->pos.w - v1->pos.w);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;
@@ -155,10 +174,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = (v0->pos.w - v0->pos.y) / (v1->pos.y - v0->pos.y - v1->pos.w + v0->pos.w);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;
@@ -186,10 +209,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = v0->pos.z / (v0->pos.z - v1->pos.z);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;
@@ -217,10 +244,14 @@ int ClipPolygon(struct MaggieTransVertex *verts, int nVerts)
 			float t = (v0->pos.w - v0->pos.z) / (v1->pos.z - v0->pos.z - v1->pos.w + v0->pos.w);
 			if(t < 0.0f) t = 0.0f;
 			if(t > 1.0f) t = 1.0f;
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			LerpTransVertex(&outBuffer[nOutput++], v0, v1, t);
 		}
 		if(!out)
 		{
+			if(nOutput >= MAG_MAX_POLYSIZE + 6)
+				return 0;
 			outBuffer[nOutput++] = inBuffer[i];
 		}
 		prevVertex = i;

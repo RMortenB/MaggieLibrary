@@ -69,8 +69,12 @@ static void SetupHW(MaggieBase *lib)
 	maggieRegs.vDeltaDelta = 0;
 	maggieRegs.lightRGBA = lib->colour;
 
-	APTR txtrData = GetTextureData(lib->textures[lib->txtrIndex]);
-	UWORD txtrSize = GetTexSizeIndex(lib->textures[lib->txtrIndex]);
+	magTexture *texture = magLiveTexture(lib, lib->txtrIndex);
+	if(texture == NULL)
+		return;
+
+	APTR txtrData = GetTextureData(texture);
+	UWORD txtrSize = GetTexSizeIndex(texture);
 
 	maggieRegs.texture = txtrData;
 
@@ -90,9 +94,9 @@ static void SetupHW(MaggieBase *lib)
 
 static int CanDraw(MaggieBase *lib)
 {
-	if((!lib->hasMaggie) || (lib->txtrIndex == 0xffff))
+	if(!lib->hasMaggie)
 		return 0;
-	return lib->textures[lib->txtrIndex] != NULL;
+	return magLiveTexture(lib, lib->txtrIndex) != NULL;
 }
 
 /*****************************************************************************/
@@ -361,7 +365,7 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 
 static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int nIndx, MaggieBase *lib)
 {
-	if(nIndx < 3)
+	if(!magPolygonSizeAllowed(nIndx))
 		return;
 
 	if(!MaggieSetupPoly(vtx, indx, nIndx, lib))
@@ -458,7 +462,12 @@ void FlushImmediateMode(MaggieBase *lib)
 	{
 		UWORD oldVBuffer = lib->vBuffer;
 		lib->vBuffer = lib->immModeVtx;
-		VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+		VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->vBuffer);
+		if(vbMem == NULL)
+		{
+			lib->vBuffer = oldVBuffer;
+			return;
+		}
 
 		for(int i = 0; i < lib->nIModeVtx; ++i)
 		{
@@ -483,7 +492,12 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 		return;
 
 	lib->sourceIsPoly = 0;
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->vBuffer);
+	if(vbMem == NULL)
+		return;
+	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
+	if(nVerts < 3)
+		return;
 
 	TransformVertexPositions(vbMem->transVerts, vbMem->positions + startVtx, nVerts, lib);
 
@@ -514,23 +528,29 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 
 		for(int i = 0; i < nVerts; i += 3)
 		{
-			DrawTriangle(&vbMem->transVerts[i + 0], &vbMem->transVerts[i + 1], &vbMem->transVerts[i + 2], lib);
+			int v0, v1, v2;
+			if(!magContiguousTriangle(i, nVerts, &v0, &v1, &v2))
+				break;
+			DrawTriangle(&vbMem->transVerts[v0], &vbMem->transVerts[v1], &vbMem->transVerts[v2], lib);
 		}
 	}
 	else if(clipRes == CLIPPED_PARTIAL)
 	{
 		for(int i = 0; i < nVerts; i += 3)
 		{
-			if(vbMem->clipCodes[i + 0] & vbMem->clipCodes[i + 1] & vbMem->clipCodes[i + 2])
+			int v0, v1, v2;
+			if(!magContiguousTriangle(i, nVerts, &v0, &v1, &v2))
+				break;
+			if(vbMem->clipCodes[v0] & vbMem->clipCodes[v1] & vbMem->clipCodes[v2])
 				continue;
 
-			int anyCode = vbMem->clipCodes[i + 0] | vbMem->clipCodes[i + 1] | vbMem->clipCodes[i + 2];
+			int anyCode = vbMem->clipCodes[v0] | vbMem->clipCodes[v1] | vbMem->clipCodes[v2];
 
-			if(anyCode && NeedsClipping(&vbMem->transVerts[i], 3, anyCode, lib))
+			if(anyCode && NeedsClipping(&vbMem->transVerts[v0], 3, anyCode, lib))
 			{
-				clippedPoly[0] = vbMem->transVerts[i + 0];
-				clippedPoly[1] = vbMem->transVerts[i + 1];
-				clippedPoly[2] = vbMem->transVerts[i + 2];
+				clippedPoly[0] = vbMem->transVerts[v0];
+				clippedPoly[1] = vbMem->transVerts[v1];
+				clippedPoly[2] = vbMem->transVerts[v2];
 				int nClippedVerts = ClipPolygon(clippedPoly, 3);
 				if(nClippedVerts > 2)
 				{
@@ -541,8 +561,8 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 			else
 			{
 				// Also the guard band's path: these are non-indexed verts, so normalising in place cannot be seen by another triangle.
-				NormaliseClippedVertexBuffer(&vbMem->transVerts[i], 3, lib);
-				DrawTriangle(&vbMem->transVerts[i + 0], &vbMem->transVerts[i + 1], &vbMem->transVerts[i + 2], lib);
+				NormaliseClippedVertexBuffer(&vbMem->transVerts[v0], 3, lib);
+				DrawTriangle(&vbMem->transVerts[v0], &vbMem->transVerts[v1], &vbMem->transVerts[v2], lib);
 			}
 		}
 	}
@@ -570,9 +590,9 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	ULONG *indexMem = lib->indexBuffers[lib->iBuffer];
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
-	if(!magHeapBlockLive(indexMem) || !magHeapBlockLive(vbMem))
+	ULONG *indexMem = magLiveIndexBuffer(lib, lib->iBuffer);
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->vBuffer);
+	if(indexMem == NULL || vbMem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
 	nIndx = magRangeCount(startIndx, nIndx, GetIBNumIndices(indexMem));
@@ -700,9 +720,9 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	ULONG *indexMem = lib->indexBuffers[lib->iBuffer];
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
-	if(!magHeapBlockLive(indexMem) || !magHeapBlockLive(vbMem))
+	ULONG *indexMem = magLiveIndexBuffer(lib, lib->iBuffer);
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->vBuffer);
+	if(indexMem == NULL || vbMem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
 	nIndx = magRangeCount(startIndx, nIndx, GetIBNumIndices(indexMem));
@@ -782,7 +802,7 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 				clippedAll &= clipCodes[indexBuffer[i]];
 				clippedAny |= clipCodes[indexBuffer[i]];
 			}
-			if(clippedAll || (nPolyVerts < 3))
+			if(clippedAll || !magPolygonSizeAllowed(nPolyVerts))
 			{
 				indxPos += nPolyVerts + 1;
 				continue;
@@ -867,7 +887,12 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 	ULONG drawStart = GetClocks();
 #endif
 	lib->sourceIsPoly = 1;			// sprite quads: intensity may be non-planar -> safe per-scanline path
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->vBuffer);
+	if(vbMem == NULL)
+		return;
+	nSprites = magRangeCount(startVtx, nSprites, vbMem->nVerts);
+	if(nSprites == 0)
+		return;
 	TransformToSpriteBuffer(spriteBufferUP, &vbMem->positions[startVtx], nSprites, lib);
 	ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, nSprites, spriteSize * 0.5f, lib);
 	int clipRes = ComputeClipCodes(transClipCodesUP, transVtxBufferUP, nSprites * 4);

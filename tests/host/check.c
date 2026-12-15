@@ -7,6 +7,8 @@
 extern int host_fail_allocs;
 extern int host_free_calls;
 
+vec3 *GetVertexPositions(UWORD vBuffer, MaggieBase *lib);
+
 static int failed;
 
 static void expect(int condition, const char *name)
@@ -119,6 +121,74 @@ static void test_failed_allocation(MaggieBase *lib)
 	expect(lib->vertexBuffers[buffer] == NULL, "vertex-freed");
 }
 
+static void test_resource_identifiers(MaggieBase *lib)
+{
+	vec3 position;
+	UWORD index = 7;
+	UBYTE pixel = 1;
+
+	position.x = 9.0f;
+	position.y = 0.0f;
+	position.z = 0.0f;
+	magUploadVertexPositions(0xffff, &position, 0, 1, lib);
+	magUploadIndexBuffer(0xffff, &index, 0, 1, lib);
+	magUploadTexture(0xffff, 5, &pixel, MAG_TEXFMT_DXT1, lib);
+	expect(GetVertexPositions(0xffff, lib) == NULL, "failed-vertex-id");
+	expect(magLiveIndexBuffer(lib, 0xffff) == NULL, "failed-index-id");
+	expect(magLiveTexture(lib, 0xffff) == NULL, "failed-texture-id");
+
+	lib->vertexBuffers[2] = (VertexBufferMemory *)1;
+	lib->indexBuffers[2] = (ULONG *)1;
+	lib->textures[2] = (magTexture *)1;
+	expect(GetVertexPositions(2, lib) == NULL, "reserved-vertex-slot");
+	expect(magLiveIndexBuffer(lib, 2) == NULL, "reserved-index-slot");
+	expect(magLiveTexture(lib, 2) == NULL, "reserved-texture-slot");
+	lib->vertexBuffers[2] = NULL;
+	lib->indexBuffers[2] = NULL;
+	lib->textures[2] = NULL;
+}
+
+static void place_inside(struct MaggieTransVertex *vertex)
+{
+	memset(vertex, 0, sizeof(*vertex));
+	vertex->pos.w = 1.0f;
+	vertex->pos.z = 0.5f;
+}
+
+static void test_draw_and_clip_limits(void)
+{
+	struct MaggieTransVertex triangle[3];
+	struct MaggieTransVertex *fitted;
+	struct MaggieTransVertex *oversized;
+	int index;
+	int v0 = -1;
+	int v1 = -1;
+	int v2 = -1;
+
+	expect(magContiguousTriangle(0, 4, &v0, &v1, &v2) && v0 == 0 && v1 == 1 && v2 == 2, "contiguous-triangle");
+	expect(!magContiguousTriangle(3, 4, &v0, &v1, &v2), "incomplete-triangle");
+	expect(magPolygonSizeAllowed(4) && magPolygonSizeAllowed(MAG_MAX_POLYSIZE), "polygon-size-permitted");
+	expect(!magPolygonSizeAllowed(2) && !magPolygonSizeAllowed(MAG_MAX_POLYSIZE + 1), "polygon-size-refused");
+
+	for(index = 0; index < 3; ++index)
+		place_inside(&triangle[index]);
+	expect(ClipPolygon(triangle, 3) == 3, "triangle-clip-kept");
+
+	fitted = calloc(MAG_MAX_POLYSIZE, sizeof(*fitted));
+	expect(fitted != NULL, "max-polygon-allocated");
+	for(index = 0; index < MAG_MAX_POLYSIZE; ++index)
+		place_inside(&fitted[index]);
+	expect(ClipPolygon(fitted, MAG_MAX_POLYSIZE) == MAG_MAX_POLYSIZE, "max-polygon-clip-kept");
+	free(fitted);
+
+	oversized = calloc(MAG_MAX_POLYSIZE + 44, sizeof(*oversized));
+	expect(oversized != NULL, "oversized-polygon-allocated");
+	for(index = 0; index < MAG_MAX_POLYSIZE + 44; ++index)
+		place_inside(&oversized[index]);
+	expect(ClipPolygon(oversized, MAG_MAX_POLYSIZE + 44) == 0, "oversized-polygon-rejected");
+	free(oversized);
+}
+
 static void test_texture_format(MaggieBase *lib)
 {
 	UWORD texture;
@@ -165,6 +235,8 @@ int main(void)
 	test_upload_past_capacity(lib);
 	test_triangle_and_polygon_bounds();
 	test_failed_allocation(lib);
+	test_resource_identifiers(lib);
+	test_draw_and_clip_limits();
 	test_texture_format(lib);
 	free(lib);
 

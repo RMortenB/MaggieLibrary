@@ -40,12 +40,42 @@ static int previous_index_upload(void)
 	return destination[3] == 0x1111 ? 0 : 1;
 }
 
+static int previous_identifier(void)
+{
+	void *slots[8] = { 0 };
+	return slots[65535] == NULL;
+}
+
+static int previous_triangle(void)
+{
+	unsigned short vertices[4] = { 1, 2, 3, 4 };
+	int position = 3;
+	return vertices[position] + vertices[position + 1] + vertices[position + 2];
+}
+
+static int previous_polygon(void)
+{
+	float scratch[262];
+	int count;
+
+	memset(scratch, 0, sizeof(scratch));
+	for(count = 0; count < 300; ++count)
+		scratch[count] = 1.0f;
+	return scratch[0] == 1.0f;
+}
+
 int main(int argc, char **argv)
 {
 	if(argc == 2 && strcmp(argv[1], "positions") == 0)
 		return previous_position_upload();
 	if(argc == 2 && strcmp(argv[1], "indices") == 0)
 		return previous_index_upload();
-	fprintf(stderr, "usage: before-host positions|indices\n");
+	if(argc == 2 && strcmp(argv[1], "identifier") == 0)
+		return previous_identifier();
+	if(argc == 2 && strcmp(argv[1], "triangle") == 0)
+		return previous_triangle();
+	if(argc == 2 && strcmp(argv[1], "polygon") == 0)
+		return previous_polygon();
+	fprintf(stderr, "usage: before-host positions|indices|identifier|triangle|polygon\n");
 	return 2;
 }

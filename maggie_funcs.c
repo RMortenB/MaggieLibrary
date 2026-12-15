@@ -186,8 +186,8 @@ int magHeapBlockLive(const void *ptr)
 
 vec3 *GetVertexPositions(UWORD vBuffer, MaggieBase *lib)
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return NULL;
 
 	return mem->positions;
@@ -197,8 +197,8 @@ vec3 *GetVertexPositions(UWORD vBuffer, MaggieBase *lib)
 
 MaggieNormal *GetVertexNormals(UWORD vBuffer, MaggieBase *lib)
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return NULL;
 
 	return mem->normals;
@@ -208,8 +208,8 @@ MaggieNormal *GetVertexNormals(UWORD vBuffer, MaggieBase *lib)
 
 struct MaggieTexCoord *GetVertexTexCoords(UWORD vBuffer, MaggieBase *lib)
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return NULL;
 
 	return mem->uvs;
@@ -219,8 +219,8 @@ struct MaggieTexCoord *GetVertexTexCoords(UWORD vBuffer, MaggieBase *lib)
 
 ULONG *GetVertexColours(UWORD vBuffer, MaggieBase *lib)
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!mem)
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return NULL;
 
 	return mem->colours;
@@ -230,8 +230,8 @@ ULONG *GetVertexColours(UWORD vBuffer, MaggieBase *lib)
 
 void magUploadVertexPositions(REG(d0, UWORD vBuffer), REG(a0, vec3 *pos), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(mem))
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, mem->nVerts);
 	if(nVerts == 0)
@@ -243,8 +243,8 @@ void magUploadVertexPositions(REG(d0, UWORD vBuffer), REG(a0, vec3 *pos), REG(d1
 
 void magUploadVertexNormals(REG(d0, UWORD vBuffer), REG(a0, vec3 *norm), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(mem))
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, mem->nVerts);
 	if(nVerts == 0)
@@ -262,8 +262,8 @@ void magUploadVertexNormals(REG(d0, UWORD vBuffer), REG(a0, vec3 *norm), REG(d1,
 
 void magUploadVertexTexCoords2(REG(d0, UWORD vBuffer), REG(a0, vec2 *uvs), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(mem))
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, mem->nVerts);
 	if(nVerts == 0)
@@ -282,8 +282,8 @@ void magUploadVertexTexCoords2(REG(d0, UWORD vBuffer), REG(a0, vec2 *uvs), REG(d
 
 void magUploadVertexTexCoords3(REG(d0, UWORD vBuffer), REG(a0, vec3 *uvs), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(mem))
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, mem->nVerts);
 	if(nVerts == 0)
@@ -301,8 +301,8 @@ void magUploadVertexTexCoords3(REG(d0, UWORD vBuffer), REG(a0, vec3 *uvs), REG(d
 
 void magUploadVertexColours(REG(d0, UWORD vBuffer), REG(a0, ULONG *colours), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *mem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(mem))
+	VertexBufferMemory *mem = magLiveVertexBuffer(lib, vBuffer);
+	if(mem == NULL)
 		return;
 	nVerts = magRangeCount(startVtx, nVerts, mem->nVerts);
 	if(nVerts == 0)
@@ -329,8 +329,8 @@ static MaggieNormal CompressNormal(vec3 *normal)
 
 void magUploadVertexBuffer(REG(d0, UWORD vBuffer), REG(a0, struct MaggieVertex *vtx), REG(d1, UWORD startVtx), REG(d2, UWORD nVerts), REG(a6, MaggieBase *lib))
 {
-	VertexBufferMemory *vbMem = lib->vertexBuffers[vBuffer];
-	if(!magHeapBlockLive(vbMem))
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, vBuffer);
+	if(vbMem == NULL)
 		return;
 
 	nVerts = magRangeCount(startVtx, nVerts, vbMem->nVerts);
@@ -434,8 +434,8 @@ UWORD magAllocateIndexBuffer(REG(d0, UWORD nIndx), REG(a6, MaggieBase *lib))
 
 void magUploadIndexBuffer(REG(d0, UWORD iBuffer), REG(a0, UWORD *indx), REG(d1, UWORD startIndx), REG(d2, UWORD nIndx), REG(a6, MaggieBase *lib))
 {
-	ULONG *mem = lib->indexBuffers[iBuffer];
-	if(!magHeapBlockLive(mem))
+	ULONG *mem = magLiveIndexBuffer(lib, iBuffer);
+	if(mem == NULL)
 		return;
 
 	nIndx = magRangeCount(startIndx, nIndx, (UWORD)mem[0]);
@@ -625,9 +625,9 @@ void magVertex(REG(fp0, float x), REG(fp1, float y), REG(fp2, float z), REG(a6, 
 	{
 		FlushImmediateMode(lib);
 	}
-	if(lib->immModeVtx == 0xffff)
+	VertexBufferMemory *vbMem = magLiveVertexBuffer(lib, lib->immModeVtx);
+	if(vbMem == NULL)
 		return;
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->immModeVtx];
 	vbMem->positions[lib->nIModeVtx].x = x;
 	vbMem->positions[lib->nIModeVtx].y = y;
 	vbMem->positions[lib->nIModeVtx].z = z;

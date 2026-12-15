@@ -84,6 +84,21 @@ static inline int magPolygonIndexUsable(int index, UWORD start, UWORD count, UWO
 	return magVertexIndexVisible(index, start, count, capacity);
 }
 
+static inline int magPolygonSizeAllowed(int count)
+{
+	return count >= 3 && count <= MAG_MAX_POLYSIZE;
+}
+
+static inline int magContiguousTriangle(int position, int count, int *v0, int *v1, int *v2)
+{
+	if(!magTriangleWindowFits(position, count))
+		return 0;
+	*v0 = position;
+	*v1 = position + 1;
+	*v2 = position + 2;
+	return 1;
+}
+
 /*****************************************************************************/
 
 #define MAX_VERTEX_BUFFERS 10240
@@ -552,6 +567,41 @@ void TransformSpriteBuffer(struct MaggieSpriteVertex * restrict dstVtx, struct M
 
 ULONG RGBToGrayScale(ULONG rgb);
 int magHeapBlockLive(const void *ptr);
+
+static inline int magIdInRange(unsigned id, unsigned limit)
+{
+	return id < limit;
+}
+
+static inline VertexBufferMemory *magLiveVertexBuffer(MaggieBase *lib, unsigned id)
+{
+	if(!magIdInRange(id, MAX_VERTEX_BUFFERS))
+		return NULL;
+	VertexBufferMemory *mem = lib->vertexBuffers[id];
+	if(!magHeapBlockLive(mem))
+		return NULL;
+	return mem;
+}
+
+static inline ULONG *magLiveIndexBuffer(MaggieBase *lib, unsigned id)
+{
+	if(!magIdInRange(id, MAX_INDEX_BUFFERS))
+		return NULL;
+	ULONG *mem = lib->indexBuffers[id];
+	if(!magHeapBlockLive(mem))
+		return NULL;
+	return mem;
+}
+
+static inline magTexture *magLiveTexture(MaggieBase *lib, unsigned id)
+{
+	if(!magIdInRange(id, MAX_TEXTURES))
+		return NULL;
+	magTexture *texture = lib->textures[id];
+	if(!magHeapBlockLive(texture))
+		return NULL;
+	return texture;
+}
 
 /*****************************************************************************/
 
