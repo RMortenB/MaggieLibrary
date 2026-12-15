@@ -28,7 +28,7 @@ static LONG maggieExpunge(MaggieBase *lib __asm("a6"))
 	for(int i = 0; i < MAX_VERTEX_BUFFERS; ++i)
 	{
 		VertexBufferMemory *vbMem = lib->vertexBuffers[i];
-		if(vbMem)
+		if(magHeapBlockLive(vbMem))
 		{
 			FreeMem(vbMem, vbMem->memSize);
 		}
@@ -37,7 +37,7 @@ static LONG maggieExpunge(MaggieBase *lib __asm("a6"))
 	for(int i = 0; i < MAX_INDEX_BUFFERS; ++i)
 	{
 		ULONG *mem = lib->indexBuffers[i];
-		if(mem)
+		if(magHeapBlockLive(mem))
 		{
 			FreeMem(mem, mem[1]);
 		}
@@ -46,7 +46,7 @@ static LONG maggieExpunge(MaggieBase *lib __asm("a6"))
 	for(int i = 0; i < MAX_TEXTURES; ++i)
 	{
 		magTexture *texture = lib->textures[i];
-		if(texture)
+		if(magHeapBlockLive(texture))
 		{
 			FreeMem(texture->allocPtr, texture->memSize);
 		}
