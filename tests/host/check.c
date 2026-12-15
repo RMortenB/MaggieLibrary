@@ -189,6 +189,43 @@ static void test_draw_and_clip_limits(void)
 	free(oversized);
 }
 
+static int sprite_batches_cover(int sprites)
+{
+	unsigned char corners[65536];
+	int drawn = 0;
+	int batches = 0;
+
+	memset(corners, 0, sizeof(corners));
+	while(drawn < sprites)
+	{
+		int batch = magSpriteBatch(sprites - drawn);
+		int vertices = batch * 4;
+		int sprite;
+
+		if(batch <= 0 || vertices > 65535 || (unsigned short)vertices != vertices)
+			return 0;
+		for(sprite = 0; sprite < batch; ++sprite)
+		{
+			int last = sprite * 4 + 3;
+			if(last < 0 || last >= 65536)
+				return 0;
+			corners[last] = 1;
+		}
+		drawn += batch;
+		batches++;
+	}
+	return drawn == sprites && batches > 0;
+}
+
+static void test_sprite_batches(void)
+{
+	expect(MAGGIE_MAX_SPRITE_BATCH == 16383, "sprite-batch-limit");
+	expect(magSpriteBatch(16383) == 16383 && sprite_batches_cover(16383), "sprites-16383");
+	expect(magSpriteBatch(16384) == 16383 && magSpriteBatch(1) == 1 && sprite_batches_cover(16384), "sprites-16384");
+	expect(magSpriteBatch(16385) == 16383 && magSpriteBatch(2) == 2 && sprite_batches_cover(16385), "sprites-16385");
+	expect(magSpriteBatch(1) == 1, "sprites-one");
+}
+
 static void test_texture_format(MaggieBase *lib)
 {
 	UWORD texture;
@@ -237,6 +274,7 @@ int main(void)
 	test_failed_allocation(lib);
 	test_resource_identifiers(lib);
 	test_draw_and_clip_limits();
+	test_sprite_batches();
 	test_texture_format(lib);
 	free(lib);
 

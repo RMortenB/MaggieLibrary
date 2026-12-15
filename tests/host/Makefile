@@ -15,6 +15,7 @@ before: before-host
 	./before-host identifier; test $$? -ne 0
 	./before-host triangle; test $$? -ne 0
 	./before-host polygon; test $$? -ne 0
+	./before-host sprites; test $$? -ne 0
 
 maggie-host: $(SRCS) ../../maggie_internal.h include/exec/types.h include/proto/exec.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(SRCS)

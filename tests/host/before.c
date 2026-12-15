@@ -64,6 +64,20 @@ static int previous_polygon(void)
 	return scratch[0] == 1.0f;
 }
 
+static int previous_sprites(void)
+{
+	unsigned short wrapped = (unsigned short)(16384 * 4);
+	unsigned char generated[65536];
+	int vertex;
+
+	fprintf(stderr, "wrapped-sprite-verts=%u\n", wrapped);
+	fflush(stderr);
+	memset(generated, 0, sizeof(generated));
+	for(vertex = 0; vertex < 16385 * 4; ++vertex)
+		generated[vertex] = 1;
+	return wrapped == 0 && generated[0] == 1;
+}
+
 int main(int argc, char **argv)
 {
 	if(argc == 2 && strcmp(argv[1], "positions") == 0)
@@ -76,6 +90,8 @@ int main(int argc, char **argv)
 		return previous_triangle();
 	if(argc == 2 && strcmp(argv[1], "polygon") == 0)
 		return previous_polygon();
-	fprintf(stderr, "usage: before-host positions|indices|identifier|triangle|polygon\n");
+	if(argc == 2 && strcmp(argv[1], "sprites") == 0)
+		return previous_sprites();
+	fprintf(stderr, "usage: before-host positions|indices|identifier|triangle|polygon|sprites\n");
 	return 2;
 }

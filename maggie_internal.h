@@ -99,6 +99,17 @@ static inline int magContiguousTriangle(int position, int count, int *v0, int *v
 	return 1;
 }
 
+#define MAGGIE_MAX_SPRITE_BATCH (65535 / 4)
+
+static inline int magSpriteBatch(int remaining)
+{
+	if(remaining <= 0)
+		return 0;
+	if(remaining > MAGGIE_MAX_SPRITE_BATCH)
+		return MAGGIE_MAX_SPRITE_BATCH;
+	return remaining;
+}
+
 /*****************************************************************************/
 
 #define MAX_VERTEX_BUFFERS 10240
