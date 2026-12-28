@@ -764,14 +764,14 @@ void magClear(REG(d0, UWORD buffers), REG(a6, MaggieBase *lib))
 		if(lib->drawMode & MAG_DRAWMODE_32BIT)
 		{
 			int size = (lib->xres * lib->yres * 4) & ~15;
-			magFastClear(lib->screen, size, lib->clearColour);
+			(lib->newFPU ? magFastClearV12 : magFastClear)(lib->screen, size, lib->clearColour);
 		}
 		else
 		{
 			int size = (lib->xres * lib->yres * 2) & ~15;
 			ULONG colour = ColourTo16Bit(lib->clearColour);
 			colour |= colour << 16;
-			magFastClear(lib->screen, size, colour);
+			(lib->newFPU ? magFastClearV12 : magFastClear)(lib->screen, size, colour);
 		}
 	}
 	if(buffers & MAG_CLEAR_DEPTH)
@@ -780,7 +780,7 @@ void magClear(REG(d0, UWORD buffers), REG(a6, MaggieBase *lib))
 		{
 			int size = lib->xres * lib->yres * 2;
 			size = (size + 15) & ~15;
-			magFastClear(lib->depthBuffer, size, lib->clearDepth | (lib->clearDepth << 16));
+			(lib->newFPU ? magFastClearV12 : magFastClear)(lib->depthBuffer, size, lib->clearDepth | (lib->clearDepth << 16));
 		}
 	}
 #if PROFILE

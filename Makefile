@@ -164,6 +164,7 @@ v12/raster/%.inc: raster/%.inc fpu12.py
 
 $(V12_OBJS): raster/raster_structs.i
 v12/raster/maggie_raster.o: ASFLAGS+=-DDEPTH_ALIGN_RUNS=1
+v12/maggie_buffers.o: ASFLAGS+=-DV128_CLEAR=1
 v12/maggie_edgewalk.o: v12/raster/edge_walk.inc
 v12/raster/maggie_raster.o: $(V12_INCS)
 $(V2_OBJS): raster/raster_structs.i

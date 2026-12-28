@@ -5,18 +5,37 @@
 ;	void magFastClear(void *buffer __asm("a0"), ULONG nBytes__asm("d0"), ULONG data __asm("d1"));
 
 _magFastClear:
-;	vperm	#$45674567,d1,d1,e0
 	lsr.l	#4,d0
 	beq.s	.clearDone		; under 16 bytes: nothing to clear, not 2^32 passes
+	ifd	V128_CLEAR
+	; Cores from 12969 on no longer fuse move.l pairs, so the long goes into V0 and out 16 bytes per store. Uses V0.
+	dc.w	$fe01,$8001		; splatl d1,V0
+	move.l	d0,d1
+	lsr.l	#2,d0
+	beq.s	.tail
+.loop:
+	dc.w	$0ec0,$5418		; move16 V0,(a0)+
+	dc.w	$0ec0,$5418
+	dc.w	$0ec0,$5418
+	dc.w	$0ec0,$5418
+	subq.l	#1,d0
+	bne.s	.loop
+.tail:
+	and.l	#3,d1
+	beq.s	.clearDone
+.tailLoop:
+	dc.w	$0ec0,$5418
+	subq.l	#1,d1
+	bne.s	.tailLoop
+	else
 .loop:
 	move.l	d1,(a0)+
 	move.l	d1,(a0)+
 	move.l	d1,(a0)+
 	move.l	d1,(a0)+
-;	store	e0,(a0)+
-;	store	e0,(a0)+
 	subq.l	#1,d0
 	bne.s	.loop
+	endif
 .clearDone:
 	rts
 

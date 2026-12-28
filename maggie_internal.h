@@ -664,6 +664,7 @@ void LightBuffer(VertexBufferMemory *src, int startIndex, int nVerts, MaggieBase
 // Asm functions
 
 void magFastClear(void *buffer __asm("a0"), ULONG nBytes __asm("d0"), ULONG data __asm("d1"));
+void magFastClearV12(void *buffer __asm("a0"), ULONG nBytes __asm("d0"), ULONG data __asm("d1"));	// 128-bit stores, cores from 12969 on
 
 /*****************************************************************************/
 
