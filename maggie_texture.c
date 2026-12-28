@@ -189,6 +189,7 @@ void magUploadTexture(REG(d0, UWORD txtr), REG(d1, UWORD mipmap), REG(a0, APTR d
 
 	UBYTE *dst = GetTextureData(texture) + mipmapOffset;
 	UBYTE *src = (UBYTE *)data;
+	texture->mipMaps |= 1 << mipmap;	// bit n: the 2^n level has been uploaded, so the software path never samples an empty one
 	if(lib->hasMaggie)
 	{
 		switch(format & MAG_TEXFMT_MASK)

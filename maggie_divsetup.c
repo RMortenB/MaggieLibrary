@@ -32,20 +32,6 @@
 // The vertex carries u/w and 1/w, not u, so recovering u_norm costs the reciprocal.
 #define OO_UV_SCALE		(1.0f / 16777216.0f)	// 2^-24
 
-// The mip level the chipset should use where oow is at full scale, in $dff248. Along one scanline
-// the texels stepped per pixel are exactly K / oow^2 for a K that does not vary across the span
-// (the numerator of the quotient rule cancels its x terms), so log2 of the rate splits into a
-// per-span part the raster computes and 2*log2(oow), which the chipset takes off the ROM index.
-// Everything constant over the primitive is folded into mipLevelT here.
-//
-// The raster reads a float's bit pattern as 2^23 * (log2(x) + 127), so (bits >> 24) comes out as
-// floor(log2(sqrt(x)) + 63.5). 63.5 backs that out and 0.5 rounds to nearest. Nothing else: the
-// chipset's L comes from a ROM table we generate, and that table is the rounded truth, so it is
-// already centred and there is no mean to take out. Pair this constant only with that table -
-// Tests/MipCompare fails if the two drift apart, which is how the mismatch was caught.
-// The raster turns the result into the chipset's size code; see MipSelect_FPGA.txt.
-#define MIP_BITS_OFFSET	63.0f			// 63.5 - 0.5
-
 /*****************************************************************************/
 
 // floorf without libm. The FPU runs in round-to-zero (maggieInit), so the cast truncates
@@ -55,24 +41,6 @@ static inline float FloorF(float v)
 {
 	float t = (float)(int)v;
 	return (t > v) ? t - 1.0f : t;
-}
-
-// log2f without libm, to about 0.006 of a level. The exponent comes straight off the bit pattern
-// and a minimax quadratic covers the mantissa.
-
-static inline float Log2F(float v)
-{
-	union { float f; ULONG u; } bits;
-
-	bits.f = v;
-
-	int e = (int)((bits.u >> 23) & 0xff) - 127;
-
-	bits.u = (bits.u & 0x007fffff) | 0x3f800000;	// the mantissa alone, in [1,2)
-
-	float m = bits.f;
-
-	return (float)e + ((-0.344845f * m + 2.024658f) * m - 1.674873f);
 }
 
 /*****************************************************************************/
@@ -130,17 +98,6 @@ static void StoreScales(const divRange *r, MaggieBase *lib)
 	// The bias is applied to 1/w, not to u/w: adding a constant to u_norm scales with oow.
 	g->uowBias = -FloorF(r->uMin * OO_UV_SCALE) * oowScale * UOW_PER_REPEAT;
 	g->vowBias = -FloorF(r->vMin * OO_UV_SCALE) * oowScale * UOW_PER_REPEAT;
-
-	if(!lib->mipPerPixel)
-		return;
-
-	// The rate is texSize * sqrt(Cu^2 + Cv^2) / (2^24 * oow^2) with Cu/Cv the per-span constants
-	// the raster forms, so at full scale - oow = oowMax, the primitive's nearest point - the level
-	// is 0.5*log2(Cu^2 + Cv^2) plus this.
-	float kp = (float)GetTexSizeIndex(lib->textures[lib->txtrIndex]) - 24.0f
-			- 2.0f * Log2F(r->oowMax) - MIP_BITS_OFFSET;
-
-	lib->mipLevelT = (LONG)(kp * 16777216.0f);
 }
 
 /*****************************************************************************/

@@ -53,12 +53,15 @@ static void SetupSoft(MaggieBase *lib)
 	lib->soft.lightVec[1] = ((lib->colour >> 8) & 0xff) + 1;
 	lib->soft.lightVec[2] = (lib->colour & 0xff) + 1;
 	lib->soft.lightVec[3] = 1;
-	lib->mipPerPixel = 0;
 
 	// Each run picks its level from its texel step, as the chipset does; 32x32 has no chain, the same rule as SetupHW.
+	// The chain stops at the first level that was never uploaded: an empty level is all alpha 0 and would drop the run.
 	// The level pointers depend only on the texture and its mip range, so they are rebuilt only when one of those changes.
 	UWORD size = lib->soft.texSize;
-	UWORD mipMax = ((lib->drawMode & MAG_DRAWMODE_MIPMAP) && size > 5) ? size - 5 : 0;
+	UWORD mipMax = 0;
+	if(lib->drawMode & MAG_DRAWMODE_MIPMAP)
+		while(size - mipMax > 5 && (texture->mipMaps & (1 << (size - mipMax - 1))))
+			++mipMax;
 	if(lib->soft.mip[0] != lib->soft.texture || lib->soft.mipSize != size || lib->soft.mipMax != mipMax)
 	{
 		lib->soft.mipMax = mipMax;
@@ -110,14 +113,20 @@ static void SetupHW(MaggieBase *lib)
 		drawMode |= MAGGIE_MODE_16BIT;
 		modulo = 2;
 	}
-	// Hand the divide core the numerators rather than finished coordinates. Affine wins if
-	// both mapping bits are set, matching SelectScanFunctions.
-	if((mode & MAG_DRAWMODE_PERPIXEL_MAPPING) && !(mode & MAG_DRAWMODE_AFFINE_MAPPING))
+	// On the divide core every perspective mode, NORMAL included, hands it numerators; only AFFINE does not, matching SelectScanFunctions.
+	if(lib->hasDivCore && !(mode & MAG_DRAWMODE_AFFINE_MAPPING))
 	{
 		drawMode |= MAGGIE_MODE_PERPIXEL;
 	}
 	maggieRegs.mode = drawMode;
 	maggieRegs.modulo = modulo;
+
+	// The divide core picks the mip level in every mode; a flat power-of-two oow reduces it to the affine rule.
+	if(lib->hasDivCore && !(drawMode & MAGGIE_MODE_PERPIXEL))
+	{
+		maggieDivRegs.oow = 0x10000000;
+		maggieDivRegs.oowDelta = 0;
+	}
 
 	// Zero the second-order deltas once per batch: registers hold their value, and the library has otherwise never set them. Left uninitialised they add a stale
 	// per-pixel term to u and v, which would move the deltas the chipset actually uses away from the ones the raster wrote.
@@ -135,9 +144,7 @@ static void SetupHW(MaggieBase *lib)
 		mode &= ~MAG_DRAWMODE_MIPMAP;
 	}
 
-	// In the per-pixel mode the u/v delta registers hold numerators rather than texel steps, so a
-	// level counted off them means nothing. There the driver supplies it instead: the span renderer
-	// writes $dff248 and the chipset refines it per pixel from oow. See MipSelect_FPGA.txt.
+	// The chipset picks the mip level per pixel from oow and the u/v steps, in every mapping mode.
 	if(mode & MAG_DRAWMODE_MIPMAP)
 	{
 		maggieRegs.texSize = txtrSize | MAGGIE_TEXSIZE_MIPMAP;
@@ -146,14 +153,6 @@ static void SetupHW(MaggieBase *lib)
 	{
 		maggieRegs.texSize = txtrSize;
 	}
-
-	// Gates both the per-primitive constant in MaggieSetupDivide and the per-span write in the
-	// raster, so a batch that wants no mipmapping pays one test per scanline and nothing else.
-	lib->mipPerPixel = ((mode & MAG_DRAWMODE_MIPMAP) && (drawMode & MAGGIE_MODE_PERPIXEL)) ? 1 : 0;
-
-	// $dff248 carries a size code, not a level: the chipset's own mip field counts 0 = 32x32 up
-	// to 5 = 1024x1024, so the texture's code is the finest end and the level runs down from it.
-	lib->mipSizeCode = (UWORD)(txtrSize - 5);
 }
 
 /*****************************************************************************/
@@ -201,7 +200,14 @@ static void BeginDrawBatch(MaggieBase *lib)
 	magDrawLineFunc left;
 	magDrawLineFunc right;
 
-	if(lib->twoOperandFPU)
+	if(lib->newFPU)
+	{
+		if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
+			left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftZV12 : DrawEdgeLeftV12;
+		else
+			left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftWZV12 : DrawEdgeLeftWV12;
+	}
+	else if(lib->twoOperandFPU)
 	{
 		if(mode & MAG_DRAWMODE_AFFINE_MAPPING)
 			left = (mode & MAG_DRAWMODE_DEPTHBUFFER) ? DrawEdgeLeftZV2 : DrawEdgeLeftV2;
@@ -219,11 +225,12 @@ static void BeginDrawBatch(MaggieBase *lib)
 
 	// Both perspective mappings want the same edge columns, so the choice above already covers
 	// the divide core; what it adds is the per-primitive register scales.
-	lib->perPixelMapping = lib->hasMaggie
-	                    && (mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
+	lib->perPixelMapping = lib->hasDivCore
 	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
-	if(lib->twoOperandFPU)
+	if(lib->newFPU)
+		right = lib->sourceIsPoly ? DrawEdgeRightIV12 : DrawEdgeRightV12;
+	else if(lib->twoOperandFPU)
 		right = lib->sourceIsPoly ? DrawEdgeRightIV2 : DrawEdgeRightV2;
 	else
 		right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
@@ -502,7 +509,7 @@ static inline void SelectLighting(int flat, ULONG intensity, magScanFunc lit, Ma
 static void DrawTriangle(struct MaggieTransVertex *vtx0, struct MaggieTransVertex *vtx1, struct MaggieTransVertex *vtx2, MaggieBase *lib)
 {
 	PROF_START(setupStart);
-	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupTriV2 : MaggieSetupTri)(vtx0, vtx1, vtx2, lib);
+	ULONG accepted = ASM_FUNC(lib, MaggieSetupTri)(vtx0, vtx1, vtx2, lib);
 	PROF_ADD(primSetup, setupStart);
 	if(!accepted)
 		return;
@@ -531,7 +538,7 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 		return;
 
 	PROF_START(setupStart);
-	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, NULL, nVerts, lib);
+	ULONG accepted = ASM_FUNC(lib, MaggieSetupPoly)(vtx, NULL, nVerts, lib);
 	PROF_ADD(primSetup, setupStart);
 	if(!accepted)
 		return;
@@ -564,7 +571,7 @@ static void DrawIndexedPolygon(struct MaggieTransVertex *vtx, UWORD *indx, int n
 		return;
 
 	PROF_START(setupStart);
-	ULONG accepted = (lib->twoOperandFPU ? MaggieSetupPolyV2 : MaggieSetupPoly)(vtx, indx, nIndx, lib);
+	ULONG accepted = ASM_FUNC(lib, MaggieSetupPoly)(vtx, indx, nIndx, lib);
 	PROF_ADD(primSetup, setupStart);
 	if(!accepted)
 		return;

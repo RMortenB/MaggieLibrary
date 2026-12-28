@@ -84,6 +84,35 @@ void DrawScanlines16HWPoly(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBas
 
 /*****************************************************************************/
 
+// The same renderers for cores with the new FPU, from v12/ (see fpu12.py).
+#define SCAN(name) (lib->newFPU ? name##V12 : name)
+void DrawScanlines32ZAffineV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32ZAffinePolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32AffineV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32AffinePolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16ZAffineV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16ZAffinePolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16AffineV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16AffinePolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32IZV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32IZPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32V12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32PolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16IZV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16IZPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16V12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16PolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWIZV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWIZPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines32HWPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWIZV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWIZPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+void DrawScanlines16HWPolyV12(int ymin __asm("d0"), int ymax __asm("d1"), MaggieBase *lib __asm("a6"));
+
+/*****************************************************************************/
+
 void DrawScanlinesNIZ(int ymin __asm("d0"), int ymax __asm("d1"), int pixelSize __asm("d2"), MaggieBase *lib __asm("a6"));
 
 /*****************************************************************************/
@@ -104,30 +133,30 @@ void SelectScanFunctions(MaggieBase *lib)
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32ZAffine;
-				lib->scanFuncPoly = DrawScanlines32ZAffinePoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32ZAffine);
+				lib->scanFuncPoly = SCAN(DrawScanlines32ZAffinePoly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16ZAffine;
-				lib->scanFuncPoly = DrawScanlines16ZAffinePoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16ZAffine);
+				lib->scanFuncPoly = SCAN(DrawScanlines16ZAffinePoly);
 			}
 		}
 		else
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32Affine;
-				lib->scanFuncPoly = DrawScanlines32AffinePoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32Affine);
+				lib->scanFuncPoly = SCAN(DrawScanlines32AffinePoly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16Affine;
-				lib->scanFuncPoly = DrawScanlines16AffinePoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16Affine);
+				lib->scanFuncPoly = SCAN(DrawScanlines16AffinePoly);
 			}
 		}
 	}
-	else if(mode & MAG_DRAWMODE_PERPIXEL_MAPPING)
+	else if(lib->hasDivCore && !(mode & MAG_DRAWMODE_AFFINE_MAPPING))	// NORMAL too; cores before the divide core take the 16-pixel branch below
 	{
 		// The divide core divides per pixel, so these renderers issue one run per
 		// scanline instead of re-dividing every 16 pixels. Affine wins if both bits are set.
@@ -135,26 +164,26 @@ void SelectScanFunctions(MaggieBase *lib)
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32HWIZ;
-				lib->scanFuncPoly = DrawScanlines32HWIZPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32HWIZ);
+				lib->scanFuncPoly = SCAN(DrawScanlines32HWIZPoly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16HWIZ;
-				lib->scanFuncPoly = DrawScanlines16HWIZPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16HWIZ);
+				lib->scanFuncPoly = SCAN(DrawScanlines16HWIZPoly);
 			}
 		}
 		else
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32HW;
-				lib->scanFuncPoly = DrawScanlines32HWPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32HW);
+				lib->scanFuncPoly = SCAN(DrawScanlines32HWPoly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16HW;
-				lib->scanFuncPoly = DrawScanlines16HWPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16HW);
+				lib->scanFuncPoly = SCAN(DrawScanlines16HWPoly);
 			}
 		}
 	}
@@ -164,26 +193,26 @@ void SelectScanFunctions(MaggieBase *lib)
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32IZ;
-				lib->scanFuncPoly = DrawScanlines32IZPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32IZ);
+				lib->scanFuncPoly = SCAN(DrawScanlines32IZPoly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16IZ;
-				lib->scanFuncPoly = DrawScanlines16IZPoly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16IZ);
+				lib->scanFuncPoly = SCAN(DrawScanlines16IZPoly);
 			}
 		}
 		else
 		{
 			if(mode & MAG_DRAWMODE_32BIT)
 			{
-				lib->scanFuncFlat = DrawScanlines32;
-				lib->scanFuncPoly = DrawScanlines32Poly;
+				lib->scanFuncFlat = SCAN(DrawScanlines32);
+				lib->scanFuncPoly = SCAN(DrawScanlines32Poly);
 			}
 			else
 			{
-				lib->scanFuncFlat = DrawScanlines16;
-				lib->scanFuncPoly = DrawScanlines16Poly;
+				lib->scanFuncFlat = SCAN(DrawScanlines16);
+				lib->scanFuncPoly = SCAN(DrawScanlines16Poly);
 			}
 		}
 	}

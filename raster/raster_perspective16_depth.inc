@@ -47,6 +47,11 @@
 	move.l	a1,Maggie_pixDest(a0)
 	lea		(a4,d3.l*2),a1			;dstDepthPtr = zbuffer + xStart
 	move.l	a1,Maggie_depthDest(a0)
+	ifd	DEPTH_ALIGN_RUNS
+	move.l	a1,d6
+	lsr.l	#1,d6
+	and.l	#3,d6					; depth words past an 8 byte boundary
+	endc
 
 	; Per-polygon fan-sum gradients for oow/u/v/z (both paths).
 	GetGradientsPtr a1
@@ -91,7 +96,13 @@
 	fdiv	e14,e17,e5
 	fdiv	e14,e20,e6
 
+	ifd	DEPTH_ALIGN_RUNS
+	neg.l	d6
+	and.l	#3,d6
+	add.l	#16,d6					; first run length, 16..19
+	else
 	moveq	#16,d6
+	endc
 
 	fsub.s	#$4f000000,e10
 
@@ -113,9 +124,51 @@
 	cmp.l	#16,d4
 	blt.s	.singlePixels
 
+	ifd	DEPTH_ALIGN_RUNS
+	; Core 12969 drops z-buffered pixels in continued runs whose depth pointer is not 8 byte aligned, so a longer first run aligns the rest.
+	cmp.w	#16,d6
+	beq.s	.aligned
+	cmp.l	d6,d4
+	blt.w	.singlePixels			; shorter than the first run: one run
+	lea		.ooLen-17*4(pc),a1
+	fmul.l	d6,e15,e7
+	fmul.l	d6,e18,e8
+	fmul.l	d6,e21,e9
+	fadd	e7,e14
+	fadd	e8,e17
+	fadd	e9,e20
+
+	fdiv	e14,e17,e10
+	fdiv	e14,e20,e11
+
+	sub.l	d6,d4
+
+	fsub	e5,e10,e12
+	fsub	e6,e11,e13
+
+	fmul.s	(a1,d6.w*4),e12			; 1 / length
+	fmul.s	(a1,d6.w*4),e13
+
+	fmove	e10,e5
+	fmove	e11,e6
+
+	fmove.l	e12,Maggie_uDelta(a0)
+	fmove.l	e13,Maggie_vDelta(a0)
+	move.w	d6,Maggie_startLength(a0)
+
+	moveq	#16,d6
+	or.w	#$8000,d6
+	cmp.l	#16,d4
+	blt.w	.singlePixels
+.aligned:
+	fmul.s	#$41800000,e15,e7 ; wDDAFullRun
+	fmul.s	#$41800000,e18,e8 ; uDDAFullRun
+	fmul.s	#$41800000,e21,e9 ; vDDAFullRun
+	else
 	fmul.l	d6,e15,e7 ; wDDAFullRun
 	fmul.l	d6,e18,e8 ; uDDAFullRun
 	fmul.l	d6,e21,e9 ; vDDAFullRun
+	endc
 .loopSpan16:
 	fadd	e7,e14
 	fadd	e8,e17
@@ -196,3 +249,7 @@
 	movem.l	(a7)+,d2-d6/a2-a6
 .allDone:
 	rts
+	ifd	DEPTH_ALIGN_RUNS
+.ooLen:
+	dc.l	$3d70f0f1,$3d638e39,$3d579436	; 1/17, 1/18, 1/19
+	endc

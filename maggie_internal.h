@@ -205,7 +205,7 @@ typedef struct
 {
 	ULONG texSize;
 	ULONG memSize;
-	UWORD mipMaps;
+	UWORD mipMaps;					// bit n set once the 2^n level is uploaded
 	UWORD format;
 	UBYTE *allocPtr;
 	UBYTE alignmentPadding[32 - (sizeof(ULONG) * 3 + sizeof(UWORD) * 2)];
@@ -376,6 +376,8 @@ struct MaggieBase
 	magDrawLineFunc edgeFuncDownLit, edgeFuncUpLit;		// the batch's walker pair, and the one without intensity, swapped into edgeFuncDown/Up per primitive
 	magDrawLineFunc edgeFuncDownFlat, edgeFuncUpFlat;
 	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
+	int hasDivCore;					// Maggie with the per-pixel divide core (core release DIVCORE_MIN_RELEASE or later)
+	int newFPU;						// core release NEWFPU_MIN_RELEASE or later: run the …V12 asm, re-encoded from the same source by fpu12.py
 };
 
 /*****************************************************************************/
@@ -609,6 +611,14 @@ ULONG TransformClipProjectV2(struct MaggieTransVertex *clipDst __asm("a0"),
 				int nVerts __asm("d0"),
 				float scaleX __asm("fp0"),
 				float scaleY __asm("fp1"));
+ULONG TransformClipProjectV12(struct MaggieTransVertex *clipDst __asm("a0"),
+				struct MaggieTransVertex *screenDst __asm("a1"),
+				const vec3 *src __asm("a2"),
+				UBYTE *clipCodes __asm("a3"),
+				const mat4 *mvp __asm("a4"),
+				int nVerts __asm("d0"),
+				float scaleX __asm("fp0"),
+				float scaleY __asm("fp1"));
 void TexGenBuffer(VertexBufferMemory *src, int startIndex, int nVerts, MaggieBase *lib);
 
 
@@ -690,6 +700,11 @@ void SelectSoftScanFunctions(MaggieBase *lib);
 // The Apollo board ID, 0 off a 68080. Boards 1, 2 and 6 are V2 cores: no Maggie, and no three-operand FPU forms. Called once at init.
 int ApolloBoard(struct ExecBase *SysBase);
 int IsV2Board(int board);
+#define CORE_RELEASE ((volatile UWORD *)0xdff3ea)	// core release number, in decimal
+#define DIVCORE_MIN_RELEASE 12857				// first core with the per-pixel divide
+#define NEWFPU_MIN_RELEASE 12901				// from here the old FPU no longer reaches e0-e23 or takes three operands
+// The asm routine for this core: name, nameV2 or nameV12.
+#define ASM_FUNC(lib, name) ((lib)->newFPU ? name##V12 : (lib)->twoOperandFPU ? name##V2 : name)
 
 /*****************************************************************************/
 
@@ -712,6 +727,15 @@ ULONG MaggieSetupTriV2(struct MaggieTransVertex *v0 __asm("a0"),
 				struct MaggieTransVertex *v2 __asm("a2"),
 				MaggieBase *lib __asm("a6"));
 ULONG MaggieSetupPolyV2(struct MaggieTransVertex *vtx __asm("a0"),
+				const UWORD *indx __asm("a1"),
+				int n __asm("d0"),
+				MaggieBase *lib __asm("a6"));
+// And for cores with the new FPU, from v12/ (see fpu12.py).
+ULONG MaggieSetupTriV12(struct MaggieTransVertex *v0 __asm("a0"),
+				struct MaggieTransVertex *v1 __asm("a1"),
+				struct MaggieTransVertex *v2 __asm("a2"),
+				MaggieBase *lib __asm("a6"));
+ULONG MaggieSetupPolyV12(struct MaggieTransVertex *vtx __asm("a0"),
 				const UWORD *indx __asm("a1"),
 				int n __asm("d0"),
 				MaggieBase *lib __asm("a6"));
@@ -769,5 +793,16 @@ EDGE_WALKER(DrawEdgeLeftNWZV2);
 EDGE_WALKER(DrawEdgeLeftNWV2);
 EDGE_WALKER(DrawEdgeLeftNZV2);
 EDGE_WALKER(DrawEdgeLeftNV2);
+
+EDGE_WALKER(DrawEdgeLeftWZV12);
+EDGE_WALKER(DrawEdgeLeftWV12);
+EDGE_WALKER(DrawEdgeLeftZV12);
+EDGE_WALKER(DrawEdgeLeftV12);
+EDGE_WALKER(DrawEdgeRightIV12);
+EDGE_WALKER(DrawEdgeRightV12);
+EDGE_WALKER(DrawEdgeLeftNWZV12);
+EDGE_WALKER(DrawEdgeLeftNWV12);
+EDGE_WALKER(DrawEdgeLeftNZV12);
+EDGE_WALKER(DrawEdgeLeftNV12);
 
 #endif // MAGGIE_INTERNAL_H_INCLUDED

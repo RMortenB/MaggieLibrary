@@ -1,9 +1,11 @@
 TARGET=maggie.library
 
+COMPILER=/home/morten/amiga/apollo/ApolloCrossDev/Compilers/GCC-6.50-Patched/bin
+
 AS=vasmm68k_mot
-CXX=m68k-amigaos-g++
-CC=m68k-amigaos-gcc
-AR=m68k-amigaos-ar
+CXX=$(COMPILER)/m68k-amigaos-g++
+CC=$(COMPILER)/m68k-amigaos-gcc
+AR=$(COMPILER)/m68k-amigaos-ar
 
 STATIC_TARGET=libmaggie.a
 
@@ -99,6 +101,14 @@ OBJS=$(OBJSC:.s=.o)
 V2_SOURCES=maggie_setuptri.s maggie_setuppoly.s maggie_edgewalk.s maggie_buffers.s
 V2_OBJS=$(addprefix v2/,$(V2_SOURCES:.s=.o))
 OBJS+=$(V2_OBJS)
+
+# V4 cores from 12969 on run the FPU on e0-e23 and its three-operand forms wrongly, so the asm is assembled a
+# third time re-encoded for the new FPU (fpu12.py), its public symbols suffixed V12. lib->newFPU picks the set at init.
+V12_SOURCES=$(V2_SOURCES) raster/maggie_raster.s
+V12_INCS=$(addprefix v12/raster/,edge_walk.inc raster_affine.inc raster_affine_depth.inc \
+	raster_perspective16.inc raster_perspective16_depth.inc raster_perspective_hw.inc)
+V12_OBJS=$(addprefix v12/,$(V12_SOURCES:.s=.o))
+OBJS+=$(V12_OBJS)
 DEPS=$(filter %.d,$(SOURCES:.c=.d))
 
 # Static-library variant: the same objects as the resident build, minus the
@@ -126,7 +136,7 @@ strip:
 
 clean:
 	rm -f $(OBJS) $(DEPS) maggie_static.o maggie_static.d $(TARGET) $(STATIC_TARGET)
-	rm -rf v2
+	rm -rf v2 v12
 
 # The .s files have no automatic dependency scanning, so name the shared include
 # explicitly - it carries the hardcoded MaggieBase offsets.
@@ -142,6 +152,20 @@ v2/raster/edge_walk.inc: raster/edge_walk.inc fpu2op.awk
 	@mkdir -p $(dir $@)
 	awk -f fpu2op.awk $< > $@
 
+v12/%.s: %.s fpu12.py
+	@mkdir -p $(dir $@)
+	python3 fpu12.py $< $@
+
+v12/raster/%.inc: raster/%.inc fpu12.py
+	@mkdir -p $(dir $@)
+	python3 fpu12.py $< $@
+
+.PRECIOUS: v12/%.s v12/raster/%.inc
+
+$(V12_OBJS): raster/raster_structs.i
+v12/raster/maggie_raster.o: ASFLAGS+=-DDEPTH_ALIGN_RUNS=1
+v12/maggie_edgewalk.o: v12/raster/edge_walk.inc
+v12/raster/maggie_raster.o: $(V12_INCS)
 $(V2_OBJS): raster/raster_structs.i
 v2/maggie_edgewalk.o: v2/raster/edge_walk.inc
 raster/maggie_raster.o: raster/raster_affine.inc raster/raster_affine_depth.inc \
