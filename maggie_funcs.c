@@ -67,7 +67,12 @@ VertexBufferMemory *CreateVertexBufferMemory(UWORD nVerts, MaggieBase *lib)
 	vbMem->nVerts = nVerts;
 	vbMem->memSize = memSize;
 
-	memset(vbMem->colours, ~0, sizeof(ULONG) * nVerts);
+	// Full intensity until colours are uploaded.
+	for(int i = 0; i < nVerts; ++i)
+	{
+		vbMem->colours[i] = 0xffff;
+		vbMem->transVerts[i].colour = 0xffff;
+	}
 
 
 	return vbMem;
@@ -85,6 +90,12 @@ void FreeVertexBufferMemory(VertexBufferMemory *mem, MaggieBase *lib)
 
 void magSetScreenMemory(REG(a0, APTR *pixels), REG(d0, UWORD xres), REG(d1, UWORD yres), REG(a6, MaggieBase *lib))
 {
+	// The depth buffer and the edge table are sized for MAGGIE_MAX_XRES x MAGGIE_MAX_YRES.
+	if(yres > MAGGIE_MAX_YRES)
+		yres = MAGGIE_MAX_YRES;
+	if(xres && yres > MAGGIE_MAX_XRES * MAGGIE_MAX_YRES / xres)
+		yres = MAGGIE_MAX_XRES * MAGGIE_MAX_YRES / xres;
+
 	lib->xres = xres;
 	lib->yres = yres;
 	lib->screen = pixels;

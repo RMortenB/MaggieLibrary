@@ -160,6 +160,18 @@ static void SetupHW(MaggieBase *lib)
 
 // A batch with no bound texture, or a missing vertex or index buffer it reads, draws nothing, so reject it before transforming/lighting/clipping anything.
 
+// Trims a start/count pair to what the buffer holds.
+static UWORD ClampRange(UWORD start, UWORD count, UWORD size)
+{
+	if(start >= size)
+		return 0;
+	if(count > size - start)
+		return size - start;
+	return count;
+}
+
+/*****************************************************************************/
+
 static int CanDraw(MaggieBase *lib, int needVB, int needIB)
 {
 	if((ULONG)lib->txtrIndex >= MAX_TEXTURES || !lib->textures[lib->txtrIndex])
@@ -696,6 +708,11 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 	lib->sourceIsPoly = 0;
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
 
+	nVerts = ClampRange(startVtx, nVerts, vbMem->nVerts);
+	nVerts -= nVerts % 3;
+	if(!nVerts)
+		return;
+
 	// Everything indexes from startVtx, matching LightBuffer and TexGenBuffer.
 	struct MaggieTransVertex *transVerts = &vbMem->transVerts[startVtx];
 	struct MaggieTransVertex *screenVerts = &vbMem->screenVerts[startVtx];
@@ -785,6 +802,12 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 #endif
 	UWORD *indexBuffer = GetIBIndices(lib->indexBuffers[lib->iBuffer]) + startIndx;
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+
+	nVerts = ClampRange(startVtx, nVerts, vbMem->nVerts);
+	nIndx = ClampRange(startIndx, nIndx, GetIBNumIndices(lib->indexBuffers[lib->iBuffer]));
+	nIndx -= nIndx % 3;
+	if(!nVerts || !nIndx)
+		return;
 
 	int clipRes = ClassifyClipCodes(TransformClipProjectBuffer(vbMem, startVtx, nVerts, lib));
 #if PROFILE
@@ -905,6 +928,11 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 	UWORD *indexBuffer = GetIBIndices(lib->indexBuffers[lib->iBuffer]) + startIndx;
 
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+
+	nVerts = ClampRange(startVtx, nVerts, vbMem->nVerts);
+	nIndx = ClampRange(startIndx, nIndx, GetIBNumIndices(lib->indexBuffers[lib->iBuffer]));
+	if(!nVerts || !nIndx)
+		return;
 
 	struct MaggieTransVertex *transVtx = vbMem->transVerts;
 	struct MaggieTransVertex *screenVtx = vbMem->screenVerts;
@@ -1061,18 +1089,11 @@ static void ExpandSpriteBuffer(struct MaggieTransVertex *dest, struct MaggieSpri
 
 /*****************************************************************************/
 
-void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, float spriteSize), REG(a6, MaggieBase *lib))
-{
-	if(!CanDraw(lib, 1, 0))
-		return;
+// ComputeClipCodes counts in a UWORD and the scratch buffers hold 65536 vertices.
+#define SPRITE_BATCH 16383
 
-#if PROFILE
-	ULONG drawStart = GetClocks();
-#endif
-	lib->sourceIsPoly = 0;			// sprite quads: one intensity per sprite, always flat.
-	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
-	TransformToSpriteBuffer(spriteBufferUP, &vbMem->positions[startVtx], &vbMem->colours[startVtx], nSprites, lib);
-	ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, nSprites, spriteSize * 0.5f, lib);
+static void DrawExpandedSprites(int nSprites, MaggieBase *lib)
+{
 	int clipRes = ComputeClipCodes(transClipCodesUP, transVtxBufferUP, nSprites * 4);
 #if PROFILE
 	if(clipRes == CLIPPED_OUT)
@@ -1115,6 +1136,28 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 				DrawPolygon(clippedPoly, nClippedVerts, lib);
 			}
 		}
+	}
+}
+
+/*****************************************************************************/
+
+void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, float spriteSize), REG(a6, MaggieBase *lib))
+{
+	if(!CanDraw(lib, 1, 0))
+		return;
+
+#if PROFILE
+	ULONG drawStart = GetClocks();
+#endif
+	lib->sourceIsPoly = 0;			// sprite quads: one intensity per sprite, always flat.
+	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
+	nSprites = ClampRange(startVtx, nSprites, vbMem->nVerts);
+	for(int done = 0; done < nSprites; done += SPRITE_BATCH)
+	{
+		int batch = nSprites - done < SPRITE_BATCH ? nSprites - done : SPRITE_BATCH;
+		TransformToSpriteBuffer(spriteBufferUP, &vbMem->positions[startVtx + done], &vbMem->colours[startVtx + done], batch, lib);
+		ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, batch, spriteSize * 0.5f, lib);
+		DrawExpandedSprites(batch, lib);
 	}
 #if PROFILE
 	lib->profile.draw += GetClocks() - drawStart;
@@ -1132,50 +1175,12 @@ void magDrawSpritesUP(REG(a0, struct MaggieSpriteVertex *vtx), REG(d0, UWORD nSp
 	ULONG drawStart = GetClocks();
 #endif
 	lib->sourceIsPoly = 0;			// sprite quads: always flat.
-	TransformSpriteBuffer(spriteBufferUP, vtx, nSprites, lib);
-	ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, nSprites, spriteSize * 0.5f, lib);
-	int clipRes = ComputeClipCodes(transClipCodesUP, transVtxBufferUP, nSprites * 4);
-#if PROFILE
-	if(clipRes == CLIPPED_OUT)
-		lib->profile.clipOut++;
-	else if(clipRes == CLIPPED_IN)
-		lib->profile.clipIn++;
-	else if(clipRes == CLIPPED_PARTIAL)
-		lib->profile.clipPartial++;
-#endif
-
-	if(clipRes == CLIPPED_OUT)
+	for(int done = 0; done < nSprites; done += SPRITE_BATCH)
 	{
-		return;
-	}
-	BeginDrawBatch(lib);
-
-	if(clipRes == CLIPPED_IN)
-	{
-		NormaliseClippedVertexBuffer(transVtxBufferUP, nSprites * 4, lib);
-		for(int i = 0; i < nSprites; ++i)
-		{
-			DrawPolygon(&transVtxBufferUP[i * 4], 4, lib);
-		}
-	}
-	else
-	{
-		for(int i = 0; i < nSprites; ++i)
-		{
-			const UBYTE *codes = &transClipCodesUP[i * 4];
-			if(codes[0] & codes[1] & codes[2] & codes[3])
-				continue;
-			clippedPoly[0] = transVtxBufferUP[i * 4 + 0];
-			clippedPoly[1] = transVtxBufferUP[i * 4 + 1];
-			clippedPoly[2] = transVtxBufferUP[i * 4 + 2];
-			clippedPoly[3] = transVtxBufferUP[i * 4 + 3];
-			int nClippedVerts = ClipPolygon(clippedPoly, 4, codes[0] | codes[1] | codes[2] | codes[3]);
-			if(nClippedVerts > 2)
-			{
-				NormaliseClippedVertexBuffer(clippedPoly, nClippedVerts, lib);
-				DrawPolygon(clippedPoly, nClippedVerts, lib);
-			}
-		}
+		int batch = nSprites - done < SPRITE_BATCH ? nSprites - done : SPRITE_BATCH;
+		TransformSpriteBuffer(spriteBufferUP, &vtx[done], batch, lib);
+		ExpandSpriteBuffer(transVtxBufferUP, spriteBufferUP, batch, spriteSize * 0.5f, lib);
+		DrawExpandedSprites(batch, lib);
 	}
 #if PROFILE
 	lib->profile.draw += GetClocks() - drawStart;

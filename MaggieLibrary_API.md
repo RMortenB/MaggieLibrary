@@ -11,6 +11,7 @@
 	- [Linkage: Shared or Static](#linkage-shared-or-static)
 		- [magCreateContext](#magcreatecontext)
 		- [magDeleteContext](#magdeletecontext)
+	- [Limits](#limits)
 	- [Screen and Drawing Setup](#screen-and-drawing-setup)
 		- [magSetScreenMemory](#magsetscreenmemory)
 		- [magSetTexture](#magsettexture)
@@ -146,12 +147,28 @@ Tear down a context created by `magCreateContext`. Frees the depth buffer, any v
 - Notes
   - Only available in the static build.
 
+## Limits
+
+The application is responsible for staying inside the limits below. The draw loops do not check them, and breaking one reads or writes outside the library's buffers.
+
+- Every index must refer to a vertex inside the bound vertex buffer, and inside the `startVtx`/`nVerts` range of the draw call, as only that range is transformed.
+- A polygon holds at most `MAG_MAX_POLYSIZE` (256) vertices and must be convex. A missing `0xffff` separator makes one long polygon.
+- The screen is at most 1920x1080.
+
+A few things are trimmed once per call, so these are safe:
+
+- A `startVtx`/`nVerts` or `startIndx`/`nIndx` range reaching past the end of the bound buffer is cut at the end of the buffer.
+- A triangle draw rounds its vertex or index count down to a multiple of 3.
+- `magSetScreenMemory` reduces `yres` to fit 1080 rows and the depth buffer; the picture is then squashed, not cropped.
+- Any number of sprites can be drawn in one call.
+- A draw with no texture bound, or with an invalid vertex or index buffer handle, draws nothing.
+
 ## Screen and Drawing Setup
 ### magSetScreenMemory
 ```c
 void magSetScreenMemory(APTR pixels, UWORD xres, UWORD yres);
 ```
-Set the screen pixel buffer and resolution. The max resolution is 1920x1080; this is not checked.
+Set the screen pixel buffer and resolution. The max resolution is 1920x1080; see [Limits](#limits).
 
 - Inputs
   - pixels (a0)
