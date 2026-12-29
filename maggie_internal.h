@@ -91,6 +91,8 @@ typedef struct
 	float uowScale;			// the same scale serves v; only the bias differs
 	float uowBias;
 	float vowBias;
+	float uvConvBias;		// 2^31: u and v are converted as unsigned; 0 with clamp: signed
+	ULONG uvConvFix;		// the same value as an integer, added back after the conversion
 } magGradients;
 
 /*****************************************************************************/

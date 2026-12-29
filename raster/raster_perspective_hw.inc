@@ -20,6 +20,7 @@
 ; REGISTERS, held across the row loop
 ;	e4	1.0		e5	oowScale	e6	uowScale
 ;	e9	uowBias		e23	vowBias
+;	fp0	u/v conversion bias, a6 the same as an integer: 2^31, or 0 with clamp
 ;	e11	zDDA (.doZ)	e13	iDDA (flat only)
 ;	e15	oowDDA		e18	uowDDA		e21	vowDDA
 
@@ -57,6 +58,8 @@
 	fmove.s	Grad_uowScale(a1),e6
 	fmove.s	Grad_uowBias(a1),e9
 	fmove.s	Grad_vowBias(a1),e23
+	fmove.s	Grad_uvConvBias(a1),fp0
+	move.l	Grad_uvConvFix(a1),a6	; MaggieBase is not needed any more
 	ifne	.doZ
 	fmove.s	Grad_zDDA(a1),e11		; zDDA
 	endc
@@ -177,16 +180,17 @@
 	; it, because fmove.l rounds toward zero on what is then a negative value. Far below the
 	; bits the chipset acts on, so it costs nothing.
 	fsub.s	#$4f000000,e7
-	fsub.s	#$4f000000,e8
-	fsub.s	#$4f000000,e19
+	; With clamp u and v are signed and convert as they are, fp0 and a6 are 0.
+	fsub	fp0,e8
+	fsub	fp0,e19
 
 	fmove.l	e7,d0
 	fmove.l	e8,d1
 	fmove.l	e19,d6
 
 	add.l	#-2147483648,d0
-	add.l	#-2147483648,d1
-	add.l	#-2147483648,d6
+	add.l	a6,d1
+	add.l	a6,d6
 
 	move.l	d0,Maggie_oow(a0)
 	move.l	d1,Maggie_uCoord(a0)

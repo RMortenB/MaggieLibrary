@@ -58,6 +58,8 @@
 		FLOAT Grad_uowScale
 		FLOAT Grad_uowBias
 		FLOAT Grad_vowBias
+		FLOAT Grad_uvConvBias
+		ULONG Grad_uvConvFix
 		LONG Grad_Size
 
 	STRUCTURE MaggieRegs,0
@@ -114,9 +116,9 @@ ENDM
 MB_gradients	EQU	35032
 MB_scissorY0	EQU	460
 MB_scissorY1	EQU	468
-MB_cullSign	EQU	158330
-MB_primMinY	EQU	158334
-MB_primMaxY	EQU	158338
+MB_cullSign	EQU	158338
+MB_primMinY	EQU	158342
+MB_primMaxY	EQU	158346
 MB_mipSizeCode	EQU	118
 MB_mipLevelT	EQU	120
 MB_mipPerPixel	EQU	126
