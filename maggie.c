@@ -174,7 +174,7 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 	lib->hasMaggie = board && !IsV2Board(board);
 	lib->twoOperandFPU = IsV2Board(board);
 	lib->newFPU = lib->hasMaggie && *CORE_RELEASE >= NEWFPU_MIN_RELEASE;	// read only on Maggie, never on a V2 or a non-68080
-	lib->hasDivCore = lib->hasMaggie && *CORE_RELEASE >= DIVCORE_MIN_RELEASE && !lib->newFPU;	// the new-FPU cores (12969) don't carry the divide core
+	lib->hasDivCore = lib->hasMaggie && HAS_DIVCORE(*CORE_RELEASE);
 
 	InitSemaphore(&lib->lock);
 

@@ -376,7 +376,7 @@ struct MaggieBase
 	magDrawLineFunc edgeFuncDownLit, edgeFuncUpLit;		// the batch's walker pair, and the one without intensity, swapped into edgeFuncDown/Up per primitive
 	magDrawLineFunc edgeFuncDownFlat, edgeFuncUpFlat;
 	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
-	int hasDivCore;					// Maggie with the per-pixel divide core (core release DIVCORE_MIN_RELEASE or later)
+	int hasDivCore;					// Maggie with the per-pixel divide core (see HAS_DIVCORE)
 	int newFPU;						// core release NEWFPU_MIN_RELEASE or later: run the …V12 asm, re-encoded from the same source by fpu12.py
 };
 
@@ -704,6 +704,9 @@ int IsV2Board(int board);
 #define CORE_RELEASE ((volatile UWORD *)0xdff3ea)	// core release number, in decimal
 #define DIVCORE_MIN_RELEASE 12857				// first core with the per-pixel divide
 #define NEWFPU_MIN_RELEASE 12901				// from here the old FPU no longer reaches e0-e23 or takes three operands
+#define NEWMAGGIE_MIN_RELEASE 13026				// new Maggie: the divide core is back, and bit 15 (continue) of the span length is ignored
+// The divide core is in 12857-12900 and again from 13026 on; the cores between have the new FPU but no divide core.
+#define HAS_DIVCORE(release) (((release) >= DIVCORE_MIN_RELEASE && (release) < NEWFPU_MIN_RELEASE) || (release) >= NEWMAGGIE_MIN_RELEASE)
 // The asm routine for this core: name, nameV2 or nameV12.
 #define ASM_FUNC(lib, name) ((lib)->newFPU ? name##V12 : (lib)->twoOperandFPU ? name##V2 : name)
 
