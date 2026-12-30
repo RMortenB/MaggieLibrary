@@ -95,6 +95,20 @@ static void StoreScales(const divRange *r, MaggieBase *lib)
 	g->oowScale = oowScale;
 	g->uowScale = oowScale * UOW_FROM_EDGE;
 
+	// With clamp the chipset reads u and v as signed and compares them with 0 and 1, so an
+	// offset of whole repeats is not invisible. No bias then, and a signed conversion.
+	if(lib->drawMode & MAG_DRAWMODE_CLAMP)
+	{
+		g->uowBias = 0.0f;
+		g->vowBias = 0.0f;
+		g->uvConvBias = 0.0f;
+		g->uvConvFix = 0;
+		return;
+	}
+
+	g->uvConvBias = 2147483648.0f;
+	g->uvConvFix = 0x80000000;
+
 	// The bias is applied to 1/w, not to u/w: adding a constant to u_norm scales with oow.
 	g->uowBias = -FloorF(r->uMin * OO_UV_SCALE) * oowScale * UOW_PER_REPEAT;
 	g->vowBias = -FloorF(r->vMin * OO_UV_SCALE) * oowScale * UOW_PER_REPEAT;

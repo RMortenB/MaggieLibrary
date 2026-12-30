@@ -12,9 +12,9 @@ float getBestDistance(magGradients *res, const struct MaggieTransVertex *vtx, in
 _Static_assert(__builtin_offsetof(MaggieBase, gradients) == 35032, "MB_gradients in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, scissor.y0) == 460, "MB_scissorY0 in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, scissor.y1) == 468, "MB_scissorY1 in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, cullSign) == 158330, "MB_cullSign in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, primMinY) == 158334, "MB_primMinY in raster/raster_structs.i is stale");
-_Static_assert(__builtin_offsetof(MaggieBase, primMaxY) == 158338, "MB_primMaxY in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, cullSign) == 158338, "MB_cullSign in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, primMinY) == 158342, "MB_primMinY in raster/raster_structs.i is stale");
+_Static_assert(__builtin_offsetof(MaggieBase, primMaxY) == 158346, "MB_primMaxY in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, mipSizeCode) == 118, "MB_mipSizeCode in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, mipLevelT) == 120, "MB_mipLevelT in raster/raster_structs.i is stale");
 _Static_assert(__builtin_offsetof(MaggieBase, mipPerPixel) == 126, "MB_mipPerPixel in raster/raster_structs.i is stale");
@@ -35,6 +35,8 @@ _Static_assert(__builtin_offsetof(magGradients, oowScale) == 20, "Grad_oowScale 
 _Static_assert(__builtin_offsetof(magGradients, uowScale) == 24, "Grad_uowScale is stale");
 _Static_assert(__builtin_offsetof(magGradients, uowBias) == 28, "Grad_uowBias is stale");
 _Static_assert(__builtin_offsetof(magGradients, vowBias) == 32, "Grad_vowBias is stale");
+_Static_assert(__builtin_offsetof(magGradients, uvConvBias) == 36, "Grad_uvConvBias is stale");
+_Static_assert(__builtin_offsetof(magGradients, uvConvFix) == 40, "Grad_uvConvFix is stale");
 /*****************************************************************************/
 
 /*****************************************************************************/
