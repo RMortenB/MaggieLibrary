@@ -27,7 +27,7 @@ struct Library *magCreateContext(void)
 	lib->lib.lib_Node.ln_Type = NT_LIBRARY;
 	lib->lib.lib_Node.ln_Name = (char *)"maggie.library";
 	lib->lib.lib_Version = 5;
-	lib->lib.lib_Revision = 0;
+	lib->lib.lib_Revision = 1;
 
 	lib->sysBase = SysBase;
 	lib->segList = 0;
@@ -44,7 +44,7 @@ struct Library *magCreateContext(void)
 	lib->hasMaggie = board && !IsV2Board(board);
 	lib->twoOperandFPU = IsV2Board(board);
 	lib->newFPU = lib->hasMaggie && *CORE_RELEASE >= NEWFPU_MIN_RELEASE;	// read only on Maggie, never on a V2 or a non-68080
-	lib->hasDivCore = lib->hasMaggie && *CORE_RELEASE >= DIVCORE_MIN_RELEASE && !lib->newFPU;	// the new-FPU cores (12969) don't carry the divide core
+	lib->hasDivCore = lib->hasMaggie && *CORE_RELEASE >= DIVCORE_MIN_RELEASE;
 
 	InitSemaphore(&lib->lock);
 

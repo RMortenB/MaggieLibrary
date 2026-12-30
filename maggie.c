@@ -149,8 +149,8 @@ static APTR functionTable[] =
 };
 
 static const char libName[] = "maggie.library";
-static const char libId[] = "maggie 5.0 (" __DATE__ ")";
-static const char libVersion[] = "\0$VER: maggie 5.0 (" __DATE__ ")";
+static const char libId[] = "maggie 5.1 (" __DATE__ ")";
+static const char libVersion[] = "\0$VER: maggie 5.1 (" __DATE__ ")";
 void setRoundingModeRZ();
 static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), struct ExecBase *sysBase __asm("a6"))
 {
@@ -160,7 +160,7 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 	lib->lib.lib_Node.ln_Name = (char *)libName;
 	lib->lib.lib_Flags = LIBF_CHANGED | LIBF_SUMUSED;
 	lib->lib.lib_Version = 5;
-	lib->lib.lib_Revision = 0;
+	lib->lib.lib_Revision = 1;
 	lib->lib.lib_IdString = (char *)libId;
 
 	lib->segList = segList;
@@ -174,7 +174,7 @@ static APTR maggieInit(int segList __asm("a0"), MaggieBase *lib __asm("d0"), str
 	lib->hasMaggie = board && !IsV2Board(board);
 	lib->twoOperandFPU = IsV2Board(board);
 	lib->newFPU = lib->hasMaggie && *CORE_RELEASE >= NEWFPU_MIN_RELEASE;	// read only on Maggie, never on a V2 or a non-68080
-	lib->hasDivCore = lib->hasMaggie && *CORE_RELEASE >= DIVCORE_MIN_RELEASE && !lib->newFPU;	// the new-FPU cores (12969) don't carry the divide core
+	lib->hasDivCore = lib->hasMaggie && *CORE_RELEASE >= DIVCORE_MIN_RELEASE;
 
 	InitSemaphore(&lib->lock);
 

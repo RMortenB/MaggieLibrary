@@ -704,7 +704,7 @@ void SelectSoftScanFunctions(MaggieBase *lib);
 int ApolloBoard(struct ExecBase *SysBase);
 int IsV2Board(int board);
 #define CORE_RELEASE ((volatile UWORD *)0xdff3ea)	// core release number, in decimal
-#define DIVCORE_MIN_RELEASE 12857				// first core with the per-pixel divide
+#define DIVCORE_MIN_RELEASE 13035				// first released core with the per-pixel divide; below it the 16-pixel renderers run
 #define NEWFPU_MIN_RELEASE 12901				// from here the old FPU no longer reaches e0-e23 or takes three operands
 // The asm routine for this core: name, nameV2 or nameV12.
 #define ASM_FUNC(lib, name) ((lib)->newFPU ? name##V12 : (lib)->twoOperandFPU ? name##V2 : name)
