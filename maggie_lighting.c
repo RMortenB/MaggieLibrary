@@ -3,20 +3,6 @@
 
 /*****************************************************************************/
 
-ULONG RGBToGrayScale(ULONG rgb)
-{
-	UBYTE r = (rgb >> 16) & 0xff;
-	UBYTE g = (rgb >>  8) & 0xff;
-	UBYTE b = (rgb >>  0) & 0xff;
-
-	ULONG gray = (ULONG)(r * 0.299f + g * 0.587f + b * 0.114f);
-	if(gray > 255)
-		gray = 255;
-	return gray;
-}
-
-/*****************************************************************************/
-
 void magSetLightType(REG(d0, UWORD light), REG(d1, UWORD type), REG(a6, MaggieBase *lib))
 {
 	if(light >= MAG_MAX_LIGHTS)
