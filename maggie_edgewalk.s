@@ -51,7 +51,7 @@ _DrawEdgeLeft:
 	public _DrawEdgeLeft
 
 ;------------------------------------------------------------------------------
-; Right column, polygon source: xPosRight + iRight. Gated on sourceIsPoly, which also decides whether the …Poly span renderers - iRight's only readers - are reachable.
+; Right column, polygon source or a triangle clipped to more than 3 vertices: xPosRight + iRight, read by the …Poly span renderers only.
 
 _DrawEdgeRightI:
 .rightSide = 1

@@ -358,7 +358,7 @@ struct MaggieBase
 #endif
 	APTR dummyTextureData;
 
-	// The primitive in flight came from magDrawIndexedPolygons: >3 verts means non-planar intensity, which the fan-sum gradient can't represent, so it needs the …Poly rasterizer. Everything else is planar -> flat path.
+	// The primitives in flight come from magDrawIndexedPolygons, so the batch's right walker carries iRight. A triangle cut to more than 3 vertices by the clipper switches walkers by itself, in DrawPolygon.
 	int sourceIsPoly;
 
 	/*******************/
@@ -377,6 +377,7 @@ struct MaggieBase
 	magScanFunc scanFuncConst;		// flat-lit primitives: no intensity in the edge walk, the row setup or the pixel loop (the software path only)
 	magDrawLineFunc edgeFuncDownLit, edgeFuncUpLit;		// the batch's walker pair, and the one without intensity, swapped into edgeFuncDown/Up per primitive
 	magDrawLineFunc edgeFuncDownFlat, edgeFuncUpFlat;
+	magDrawLineFunc edgeFuncDownPoly, edgeFuncUpPoly;	// the pair with iRight, for a primitive of more than 3 vertices
 	int twoOperandFPU;				// V2 core: run the …V2 asm, assembled from the same source by fpu2op.awk
 	int hasDivCore;					// Maggie with the per-pixel divide core (core release DIVCORE_MIN_RELEASE or later)
 	int newFPU;						// core release NEWFPU_MIN_RELEASE or later: run the …V12 asm, re-encoded from the same source by fpu12.py

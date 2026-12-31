@@ -198,9 +198,10 @@ static void BeginDrawBatch(MaggieBase *lib)
 
 	UWORD mode = lib->drawMode;
 
-	// Pick the pair of edge walkers this batch needs: the left one drops oow when the mapping is affine and z when there is no depth buffer, and the right one carries iRight only for a polygon source, the only case where the …Poly span renderers are reachable.
+	// Pick the pair of edge walkers this batch needs: the left one drops oow when the mapping is affine and z when there is no depth buffer, and the right one carries iRight only where the …Poly span renderers run: a polygon source, and clipped triangles of more than 3 vertices.
 	magDrawLineFunc left;
 	magDrawLineFunc right;
+	magDrawLineFunc rightPoly;		// the right walker with iRight, also for the triangles the clipper cuts to more than 3 vertices
 
 	if(lib->newFPU)
 	{
@@ -231,11 +232,20 @@ static void BeginDrawBatch(MaggieBase *lib)
 	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
 	if(lib->newFPU)
-		right = lib->sourceIsPoly ? DrawEdgeRightIV12 : DrawEdgeRightV12;
+		rightPoly = DrawEdgeRightIV12;
 	else if(lib->twoOperandFPU)
-		right = lib->sourceIsPoly ? DrawEdgeRightIV2 : DrawEdgeRightV2;
+		rightPoly = DrawEdgeRightIV2;
 	else
-		right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
+		rightPoly = DrawEdgeRightI;
+
+	if(lib->sourceIsPoly)
+		right = rightPoly;
+	else if(lib->newFPU)
+		right = DrawEdgeRightV12;
+	else if(lib->twoOperandFPU)
+		right = DrawEdgeRightV2;
+	else
+		right = DrawEdgeRight;
 
 	// The software path's flat-lit primitives walk no intensity on either side; the chipset interpolates it for free, so Maggie keeps one pair.
 	magDrawLineFunc leftFlat = left;
@@ -264,6 +274,8 @@ static void BeginDrawBatch(MaggieBase *lib)
 	{
 		lib->edgeFuncDownLit = right;
 		lib->edgeFuncUpLit = left;
+		lib->edgeFuncDownPoly = rightPoly;
+		lib->edgeFuncUpPoly = left;
 		lib->edgeFuncDownFlat = rightFlat;
 		lib->edgeFuncUpFlat = leftFlat;
 		lib->cullSign = -1.0f;
@@ -272,6 +284,8 @@ static void BeginDrawBatch(MaggieBase *lib)
 	{
 		lib->edgeFuncDownLit = left;
 		lib->edgeFuncUpLit = right;
+		lib->edgeFuncDownPoly = left;
+		lib->edgeFuncUpPoly = rightPoly;
 		lib->edgeFuncDownFlat = leftFlat;
 		lib->edgeFuncUpFlat = rightFlat;
 		lib->cullSign = 1.0f;
@@ -551,7 +565,19 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 	int flat = 1;
 	for(int i = 1; i < nVerts; ++i)
 		flat &= (vtx[i].colour == vtx[0].colour);
-	SelectLighting(flat, vtx[0].colour, (nVerts > 3) ? lib->scanFuncPoly : lib->scanFuncFlat, lib);
+
+	// More than 3 vertices of different intensity are not planar in screen space, a clipped triangle's included: one gradient
+	// runs past the vertices' range, and above 65535 the light register wraps to black. Interpolate between the edges.
+	if(!flat && nVerts > 3)
+	{
+		lib->edgeFuncDown = lib->edgeFuncDownPoly;
+		lib->edgeFuncUp = lib->edgeFuncUpPoly;
+		lib->scanFunc = lib->scanFuncPoly;
+	}
+	else
+	{
+		SelectLighting(flat, vtx[0].colour, lib->scanFuncFlat, lib);
+	}
 
 	int miny = lib->primMinY;
 	int prev = nVerts - 1;
