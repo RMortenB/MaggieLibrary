@@ -198,7 +198,7 @@ static void BeginDrawBatch(MaggieBase *lib)
 
 	UWORD mode = lib->drawMode;
 
-	// Pick the pair of edge walkers this batch needs: the left one drops oow when the mapping is affine and z when there is no depth buffer, and the right one carries iRight only for a polygon source, the only case where the …Poly span renderers are reachable.
+	// Pick the pair of edge walkers this batch needs: the left one drops oow when the mapping is affine and z when there is no depth buffer, and the right one always carries iRight, since clipping can turn any triangle into a polygon.
 	magDrawLineFunc left;
 	magDrawLineFunc right;
 
@@ -231,11 +231,11 @@ static void BeginDrawBatch(MaggieBase *lib)
 	                    && !(mode & MAG_DRAWMODE_AFFINE_MAPPING);
 
 	if(lib->newFPU)
-		right = lib->sourceIsPoly ? DrawEdgeRightIV12 : DrawEdgeRightV12;
+		right = DrawEdgeRightIV12;
 	else if(lib->twoOperandFPU)
-		right = lib->sourceIsPoly ? DrawEdgeRightIV2 : DrawEdgeRightV2;
+		right = DrawEdgeRightIV2;
 	else
-		right = lib->sourceIsPoly ? DrawEdgeRightI : DrawEdgeRight;
+		right = DrawEdgeRightI;
 
 	// The software path's flat-lit primitives walk no intensity on either side; the chipset interpolates it for free, so Maggie keeps one pair.
 	magDrawLineFunc leftFlat = left;
@@ -551,7 +551,7 @@ static void DrawPolygon(struct MaggieTransVertex *vtx, int nVerts, MaggieBase *l
 	int flat = 1;
 	for(int i = 1; i < nVerts; ++i)
 		flat &= (vtx[i].colour == vtx[0].colour);
-	SelectLighting(flat, vtx[0].colour, (nVerts > 3) ? lib->scanFuncPoly : lib->scanFuncFlat, lib);
+	SelectLighting(flat, vtx[0].colour, (nVerts > 3 && !flat) ? lib->scanFuncPoly : lib->scanFuncFlat, lib);
 
 	int miny = lib->primMinY;
 	int prev = nVerts - 1;
@@ -714,7 +714,6 @@ void magDrawTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(a6, Ma
 	if(!CanDraw(lib, 1, 0))
 		return;
 
-	lib->sourceIsPoly = 0;
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
 
 	nVerts = ClampRange(startVtx, nVerts, vbMem->nVerts);
@@ -805,7 +804,6 @@ void magDrawIndexedTriangles(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG
 	if(!CanDraw(lib, 1, 1))
 		return;
 
-	lib->sourceIsPoly = 0;
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
@@ -930,7 +928,6 @@ void magDrawIndexedPolygons(REG(d0, UWORD startVtx), REG(d1, UWORD nVerts), REG(
 	if(!CanDraw(lib, 1, 1))
 		return;
 
-	lib->sourceIsPoly = 1;
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
@@ -1158,7 +1155,6 @@ void magDrawSprites(REG(d0, UWORD startVtx), REG(d1, UWORD nSprites), REG(fp0, f
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	lib->sourceIsPoly = 0;			// sprite quads: one intensity per sprite, always flat.
 	VertexBufferMemory *vbMem = lib->vertexBuffers[lib->vBuffer];
 	nSprites = ClampRange(startVtx, nSprites, vbMem->nVerts);
 	for(int done = 0; done < nSprites; done += SPRITE_BATCH)
@@ -1183,7 +1179,6 @@ void magDrawSpritesUP(REG(a0, struct MaggieSpriteVertex *vtx), REG(d0, UWORD nSp
 #if PROFILE
 	ULONG drawStart = GetClocks();
 #endif
-	lib->sourceIsPoly = 0;			// sprite quads: always flat.
 	for(int done = 0; done < nSprites; done += SPRITE_BATCH)
 	{
 		int batch = nSprites - done < SPRITE_BATCH ? nSprites - done : SPRITE_BATCH;

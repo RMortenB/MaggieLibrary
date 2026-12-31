@@ -358,13 +358,10 @@ struct MaggieBase
 #endif
 	APTR dummyTextureData;
 
-	// The primitive in flight came from magDrawIndexedPolygons: >3 verts means non-planar intensity, which the fan-sum gradient can't represent, so it needs the …Poly rasterizer. Everything else is planar -> flat path.
-	int sourceIsPoly;
-
 	/*******************/
 
 	// Per-batch draw state, resolved once per magDraw* call by BeginDrawBatch(). Kept at the end of the struct: the asm hardcodes MaggieBase offsets up to and including gradients, so nothing may be inserted ahead of it.
-	// An edge's direction picks its walker, and the cull winding decides which column that is (see BeginDrawBatch): the left walker writes the left column's attributes, the right one only xPosRight (plus iRight for a polygon source). Both start at magEdge itself.
+	// An edge's direction picks its walker, and the cull winding decides which column that is (see BeginDrawBatch): the left walker writes the left column's attributes, the right one xPosRight and iRight. Both start at magEdge itself.
 	magDrawLineFunc edgeFuncDown;	// used when vtx0.y <= vtx1.y
 	magDrawLineFunc edgeFuncUp;		// used when vtx0.y >  vtx1.y
 	magScanFunc scanFunc;			// span renderer for the primitive in flight

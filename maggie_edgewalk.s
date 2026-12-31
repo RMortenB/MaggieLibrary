@@ -51,7 +51,7 @@ _DrawEdgeLeft:
 	public _DrawEdgeLeft
 
 ;------------------------------------------------------------------------------
-; Right column, polygon source: xPosRight + iRight. Gated on sourceIsPoly, which also decides whether the …Poly span renderers - iRight's only readers - are reachable.
+; Right column, lit primitives: xPosRight + iRight, which only the …Poly span renderers read.
 
 _DrawEdgeRightI:
 .rightSide = 1
@@ -62,7 +62,7 @@ _DrawEdgeRightI:
 	public _DrawEdgeRightI
 
 ;------------------------------------------------------------------------------
-; Right column, triangle source: xPosRight alone. Two instructions per scanline.
+; Right column without intensity, for flat-lit primitives on the software path: xPosRight alone. Two instructions per scanline.
 
 _DrawEdgeRight:
 .rightSide = 1
