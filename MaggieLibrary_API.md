@@ -248,7 +248,7 @@ Set the current drawing mode.
   - The flags gets or'ed together, so
     - `MAG_DRAWMODE_DEPTHBUFFER | MAG_DRAWMODE_BILINEAR` enables the depth buffer together with bilinear texture filtering.
   - `MAG_DRAWMODE_NORMAL` This is just the mode to set when no other option is set.
-  - `MAG_DRAWMODE_DEPTHBUFFER` Enables depth buffering. The depth buffer used is a 16 bit w-buffer, so adjust your projection matrix accordingly.
+  - `MAG_DRAWMODE_DEPTHBUFFER` Enables depth buffering. The depth buffer is a 16 bit z-buffer: it stores z/w after the projection, 0 at the near plane and 1 at the far plane, so keep the near plane as far out as the scene allows.
   - `MAG_DRAWMODE_BILINEAR` Enables bilinear texture sampling
   - `MAG_DRAWMODE_32BIT` Must be specified when rendering to a 32 bit render target. The default is a 16 bit render target.
   - `MAG_DRAWMODE_LIGHTING` Enables the lights. See the [Lighting](#lighting) for how to use the lights.
@@ -354,7 +354,7 @@ Set the perspective projection matrix.<br>
   - None
 
 - Notes
-  - The maggie.library use a 16-bit w-buffer instead of the expected z-buffer. This will dictate pretty much how to set this up.
+  - The matrix must give z/w from 0 at the near plane to 1 at the far plane. That is the range that is clipped to and stored in the 16-bit depth buffer.
   - There is an example of this in the `maggie_vec.h` file, the `mat4_perspective` function.
 
 ## Drawing Primitives (User Pointer Mode)

@@ -121,7 +121,7 @@ void magClearDepth(UWORD depth);
 
 /*****************************************************************************/
 
-void magScissor(UWORD x, UWORD y, UWORD width, UWORD height);
+void magScissor(UWORD x0, UWORD y0, UWORD x1, UWORD y1); // x1/y1 exclusive
 
 /*****************************************************************************/
 
